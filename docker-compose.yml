@@ -1,0 +1,99 @@
+services:
+  users-db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: usersdb
+      MARIADB_USER: users_svc
+      MARIADB_PASSWORD: svcpw
+    volumes:
+      - users-db-data:/var/lib/mysql
+      - ./services/users-svc/src/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  users-svc:
+    build: ./services/users-svc
+    environment:
+      DB_HOST: users-db
+      DB_USER: users_svc
+      DB_PASSWORD: svcpw
+      DB_NAME: usersdb
+      JWT_SECRET: devsecret
+    ports:
+      - "8081:8080"
+    depends_on:
+      users-db:
+        condition: service_healthy
+
+  recs-db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: recsdb
+      MARIADB_USER: recs_svc
+      MARIADB_PASSWORD: svcpw
+    volumes:
+      - recs-db-data:/var/lib/mysql
+      - ./services/recs-svc/src/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama-data:/root/.ollama
+    ports:
+      - "11434:11434"
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 2; done; ollama pull llama3.2:3b"]
+    restart: "no"
+
+  inference-svc:
+    build: ./services/inference-svc
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: llama3.2:3b
+    ports:
+      - "8082:8080"
+    depends_on:
+      - ollama
+
+  recs-svc:
+    build: ./services/recs-svc
+    environment:
+      DB_HOST: recs-db
+      DB_USER: recs_svc
+      DB_PASSWORD: svcpw
+      DB_NAME: recsdb
+      JWT_SECRET: devsecret
+      USERS_SVC_URL: http://users-svc:8080
+      INFERENCE_SVC_URL: http://inference-svc:8080
+    ports:
+      - "8083:8080"
+    depends_on:
+      recs-db:
+        condition: service_healthy
+      users-svc:
+        condition: service_started
+      inference-svc:
+        condition: service_started
+
+volumes:
+  users-db-data:
+  recs-db-data:
+  ollama-data:
