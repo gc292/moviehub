@@ -1,0 +1,61 @@
+const express = require('express');
+
+const app = express();
+app.use(express.json());
+
+const OLLAMA_URL = process.env.OLLAMA_URL || 'http://ollama:11434';
+const MODEL = process.env.OLLAMA_MODEL || 'llama3.2:3b';
+
+app.get('/health/live', (req, res) => res.sendStatus(200));
+
+app.get('/health/ready', async (req, res) => {
+  try {
+    const r = await fetch(`${OLLAMA_URL}/api/tags`);
+    res.sendStatus(r.ok ? 200 : 503);
+  } catch {
+    res.sendStatus(503);
+  }
+});
+
+function buildPrompt({ interests = [], bio = '', exclude = [] }) {
+  return `You are a movie recommendation engine. Recommend 5 movies for a user with these interests: ${interests.join(', ') || 'none specified'}.
+Bio: ${bio || 'none'}.
+${exclude.length ? `Do not recommend these movies again: ${exclude.join(', ')}.` : ''}
+
+Reply with ONLY a JSON array, no other text, no markdown fences, in this exact shape:
+[{"title": "Movie Title", "reason": "short reason tied to the user's interests"}]`;
+}
+
+function parseModelOutput(raw) {
+  const cleaned = raw.trim().replace(/^```json?/i, '').replace(/```$/, '').trim();
+  const parsed = JSON.parse(cleaned);
+  if (!Array.isArray(parsed)) throw new Error('not an array');
+  return parsed
+    .filter((r) => r && typeof r.title === 'string')
+    .map((r) => ({ title: r.title, reason: r.reason || '' }));
+}
+
+app.post('/infer', async (req, res) => {
+  const prompt = buildPrompt(req.body || {});
+
+  try {
+    const r = await fetch(`${OLLAMA_URL}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: MODEL, prompt, stream: false }),
+    });
+
+    if (!r.ok) {
+      return res.status(502).json({ error: 'inference backend error' });
+    }
+
+    const data = await r.json();
+    const recommendations = parseModelOutput(data.response || '');
+    res.json({ recommendations });
+  } catch (err) {
+    res.status(502).json({ error: 'inference failed', detail: err.message });
+  }
+});
+
+const PORT = process.env.PORT || 8080;
+app.listen(PORT, () => console.log(`inference-svc listening on ${PORT}`));
