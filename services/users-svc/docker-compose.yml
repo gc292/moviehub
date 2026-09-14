@@ -1,0 +1,35 @@
+services:
+  users-db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: ${USERS_ROOT_PASSWORD:?Run scripts/init-secrets.py first}
+      MARIADB_DATABASE: usersdb
+      MARIADB_USER: users_svc
+      MARIADB_PASSWORD: ${USERS_DB_PASSWORD:?Run scripts/init-secrets.py first}
+    volumes:
+      - users-db-data:/var/lib/mysql
+      - ./src/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  users-svc:
+    build: .
+    environment:
+      DB_HOST: users-db
+      DB_USER: users_svc
+      DB_PASSWORD: ${USERS_DB_PASSWORD:?Run scripts/init-secrets.py first}
+      DB_NAME: usersdb
+      JWT_SECRET: ${JWT_SECRET:?Run scripts/init-secrets.py first}
+    ports:
+      - "8081:8080"
+    depends_on:
+      users-db:
+        condition: service_healthy
+
+volumes:
+  users-db-data:
