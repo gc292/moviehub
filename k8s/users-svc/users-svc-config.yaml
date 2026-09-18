@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-svc-config
+data:
+  DB_HOST: users-db
+  DB_USER: users_svc
+  DB_NAME: usersdb
+  PORT: "8080"
