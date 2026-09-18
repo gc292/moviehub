@@ -16,6 +16,7 @@ services:
     restart: "no"
 
   inference-svc:
+    image: gc292/inference-svc:1.0
     build: .
     environment:
       OLLAMA_URL: http://ollama:11434
