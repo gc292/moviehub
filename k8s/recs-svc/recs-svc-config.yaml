@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: recs-svc-config
+
+data:
+  DB_HOST: recs-db
+  DB_USER: recs_svc
+  DB_NAME: recsdb
+  USERS_SVC_URL: http://users-svc:8080
+  INFERENCE_SVC_URL: http://inference-svc:8080
