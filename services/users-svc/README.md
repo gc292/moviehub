@@ -10,11 +10,21 @@ per microservices best practice — no other service accesses it directly.
 
 ## Run locally
 
-From this directory:
+From this directory, run the published Docker Hub image (Linux/amd64):
+
+```bash
+docker compose pull
+docker compose up -d --no-build
+```
+
+To build local source changes instead:
 
 ```
 docker compose up -d --build
 ```
+
+Local builds reuse the `gc292/users-svc:1.0` local tag without publishing it.
+Run `docker compose pull` to restore the published image.
 
 This starts:
 - `users-db` — MariaDB, schema auto-applied from `src/db/init.sql`
