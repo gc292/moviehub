@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-db-config
+data:
+  MARIADB_DATABASE: usersdb
+  MARIADB_USER: users_svc

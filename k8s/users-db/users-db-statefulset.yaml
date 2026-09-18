@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: StatefulSet
+
+metadata:
+  name: users-db
+
+spec:
+  serviceName: users-db
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: users-db
+
+  template:
+    metadata:
+      labels:
+        app: users-db
+
+    spec:
+      containers:
+        - name: mariadb
+          image: mariadb:11
+
+          envFrom:
+            - configMapRef:
+                name: users-db-config
+            - secretRef:
+                name: users-db-secret
+
+          volumeMounts:
+            - name: users-db-data
+              mountPath: /var/lib/mysql
+
+            - name: users-db-init
+              mountPath: /docker-entrypoint-initdb.d/init.sql
+              subPath: init.sql
+
+          readinessProbe:
+            exec:
+              command:
+                - healthcheck.sh
+                - --connect
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 10
+
+      volumes:
+        - name: users-db-init
+          configMap:
+            name: users-db-init
+
+  volumeClaimTemplates:
+    - metadata:
+        name: users-db-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
