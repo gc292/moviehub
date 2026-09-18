@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: ollama-pull
+
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+
+      containers:
+        - name: ollama-pull
+          image: ollama/ollama:latest
+
+          env:
+            - name: OLLAMA_HOST
+              value: http://ollama:11434
+
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until ollama list >/dev/null 2>&1; do
+                echo "Waiting for Ollama..."
+                sleep 2
+              done
+
+              echo "Ollama is ready. Pulling model..."
+              ollama pull llama3.2:3b

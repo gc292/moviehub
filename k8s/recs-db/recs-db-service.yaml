@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: recs-db
+
+spec:
+  clusterIP: None
+
+  selector:
+    app: recs-db
+
+  ports:
+    - port: 3306
+      targetPort: 3306
