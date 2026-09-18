@@ -1,93 +1,140 @@
-# g22
+# g22 — Movie Recommendation Hub
 
+PSIA project: personalized movie recommendations with Node.js/Express, MariaDB
+and Ollama. The backend and local Compose stack are implemented. The frontend
+and background recommendation agent are not yet implemented; Kubernetes is work
+in progress.
 
+## Components and published images
 
-## Getting started
+| Service | Purpose | Docker Hub image | Host port |
+|---|---|---|---|
+| users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.0` | 8081 |
+| recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.0` | 8083 |
+| inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.0` | 8082 |
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Published application images target **Linux/amd64**. Each stateful backend has its
+own MariaDB 11 container/database. Ollama runs `llama3.2:3b`; `ollama-pull` downloads
+that model. Database data and the model live in named volumes, not application
+images. MariaDB and Ollama continue to use their upstream images.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+`users-svc:1.0` includes bcrypt 6.0.0. Its npm production dependency audit reported
+zero vulnerabilities at build time. Hashing, incorrect-password rejection and
+compatibility with a bcrypt 5 hash were checked. These checks do not constitute
+an end-to-end test or an operating-system vulnerability scan.
 
-## Add your files
+## Run the published version
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Install Docker Engine and Docker Compose. From the repository root:
 
+```bash
+docker compose config --quiet
+docker compose pull
+docker compose up -d --no-build
+docker compose ps -a
+docker compose logs --tail 20 ollama-pull
+docker compose exec ollama ollama list
 ```
-cd existing_repo
-git remote add origin https://gitlab.rnl.tecnico.ulisboa.pt/psia/groups26/g22.git
-git branch -M master
-git push -uf origin master
+
+Wait for the model download before requesting recommendations. Inference readiness
+only checks Ollama connectivity, not model availability. See the inference guide
+for estimated disk requirements. Compose contains development configuration and
+credentials; no `.env` file is required. `users-db` publishes port 3306 and Ollama
+publishes 11434; `recs-db` is only accessible inside the Compose network.
+
+```bash
+curl -i http://localhost:8081/health/ready
+curl -i http://localhost:8082/health/ready
+curl -i http://localhost:8083/health/ready
+docker compose logs --tail 100 users-svc recs-svc inference-svc
 ```
 
-## Integrate with your tools
+See [users-svc](services/users-svc/README.md) for registration/login/profile
+examples and [inference-svc](services/inference-svc/README.md) for direct inference.
+Recommendations require a users-svc JWT:
 
-- [ ] [Set up project integrations](https://gitlab.rnl.tecnico.ulisboa.pt/psia/groups26/g22/-/settings/integrations)
+```bash
+TOKEN='<token returned by POST /auth/login>'
+curl -sS http://localhost:8083/recommendations/me -H "Authorization: Bearer $TOKEN"
+curl -sS -X POST http://localhost:8083/recommendations/refresh -H "Authorization: Bearer $TOKEN"
+```
 
-## Collaborate with your team
+## Local development
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Compose retains `build:` alongside `image:` to support local source changes:
 
-## Test and Deploy
+```bash
+docker compose up -d --build
+# Or rebuild a single service:
+docker compose up -d --build users-svc
+```
 
-Use the built-in continuous integration in GitLab.
+These builds replace the corresponding local `gc292/*:1.0` tags; they do not push
+anything. To restore the published version, run `docker compose pull` followed by
+`docker compose up -d --no-build`. Source is copied into images, so edits require
+rebuilding. There is no automated test suite or npm build script.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+Standalone Compose files exist in users-svc and inference-svc. They are alternatives
+to the root stack and use the same host ports; do not run both simultaneously.
 
-***
+## Stop
 
-# Editing this README
+```bash
+docker compose stop       # Keep containers and volumes
+docker compose start      # Resume existing containers
+docker compose down       # Remove containers/network, retain volumes
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+`docker compose down -v` also deletes database volumes and the downloaded model.
+SQL initialization runs on a fresh database; it is not a schema migration system.
 
-## Suggestions for a good README
+## Publish future changes
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Use a new version tag after testing. Example for a future users-svc release:
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+docker login
+docker build -t gc292/users-svc:1.1 services/users-svc
+docker push gc292/users-svc:1.1
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Repeat for changed services and update their image references in root/standalone
+Compose files and Kubernetes manifests. Do not overwrite published version tags.
+A push does not update running containers or Pods automatically.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Kubernetes
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+`k8s/users-db/` and `k8s/users-svc/` contain the database StatefulSet, PVC template,
+initialization SQL, ConfigMaps, development Secrets, Services and API Deployment.
+They were server-validated and applied to the local `kind-psia` cluster. Both Pods
+became ready; database tables, Service HTTP health and unauthenticated rejection
+were checked. Registration/login/profile updates have not yet been integration-tested.
+Other application components are not deployed to Kubernetes yet.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+kubectl --context kind-psia apply --dry-run=server -f k8s/users-db -f k8s/users-svc
+kubectl --context kind-psia apply -f k8s/users-db -f k8s/users-svc
+kubectl --context kind-psia get pods,svc,pvc
+kubectl --context kind-psia port-forward service/users-svc 8081:8080
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+The port-forward exposes the API at http://localhost:8081 while the command runs;
+stop it with Ctrl+C. Port 8081 must not already be occupied by Compose.
+The PVC requests 1Gi using the cluster's default StorageClass. These manifests do
+not provision the cluster and are not the complete cloud/IaC solution.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+The users-svc Deployment uses:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```yaml
+image: gc292/users-svc:1.0
+imagePullPolicy: IfNotPresent
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Use `gc292/recs-svc:1.0` and `gc292/inference-svc:1.0` for the other application
+services. Registry images do not need `kind load docker-image` or
+`imagePullPolicy: Never`. Nodes need registry access; private repositories also
+need pull credentials. Database initialization SQL and the Ollama model download
+still need separate configuration.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+The course specification is `../project/README.md` in the surrounding course
+repository, outside a standalone clone of g22.
