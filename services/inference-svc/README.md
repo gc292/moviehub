@@ -11,11 +11,21 @@ recommendations. Stateless — holds no data of its own.
 
 ## Run locally
 
-From this directory:
+From this directory, run the published Docker Hub image (Linux/amd64):
+
+```bash
+docker compose pull
+docker compose up -d --no-build
+```
+
+To build local source changes instead:
 
 ```
 docker compose up -d --build
 ```
+
+Local builds reuse the `gc292/inference-svc:1.0` local tag without publishing it.
+Run `docker compose pull` to restore the published image.
 
 This starts:
 - `ollama` — the LLM inference engine
