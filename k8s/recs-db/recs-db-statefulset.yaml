@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: StatefulSet
+
+metadata:
+  name: recs-db
+
+spec:
+  serviceName: recs-db
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: recs-db
+
+  template:
+    metadata:
+      labels:
+        app: recs-db
+
+    spec:
+      containers:
+        - name: mariadb
+          image: mariadb:11
+
+          envFrom:
+            - configMapRef:
+                name: recs-db-config
+            - secretRef:
+                name: recs-db-secret
+
+          volumeMounts:
+            - name: recs-db-data
+              mountPath: /var/lib/mysql
+
+            - name: recs-db-init
+              mountPath: /docker-entrypoint-initdb.d/init.sql
+              subPath: init.sql
+
+          readinessProbe:
+            exec:
+              command:
+                - healthcheck.sh
+                - --connect
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 10
+
+      volumes:
+        - name: recs-db-init
+          configMap:
+            name: recs-db-init
+
+  volumeClaimTemplates:
+    - metadata:
+        name: recs-db-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
