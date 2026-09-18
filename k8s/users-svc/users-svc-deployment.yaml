@@ -1,35 +1,52 @@
 apiVersion: apps/v1
 kind: Deployment
+
 metadata:
   name: users-svc
+
 spec:
   replicas: 1
+
   selector:
     matchLabels:
       app: users-svc
+
   template:
     metadata:
       labels:
         app: users-svc
+
     spec:
       containers:
         - name: users-svc
           image: gc292/users-svc:1.0
           imagePullPolicy: IfNotPresent
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
           envFrom:
             - configMapRef:
                 name: users-svc-config
             - secretRef:
                 name: users-svc-secret
+
           ports:
             - name: http
               containerPort: 8080
+
           readinessProbe:
             httpGet:
               path: /health/ready
               port: http
             periodSeconds: 5
             timeoutSeconds: 5
+
           livenessProbe:
             httpGet:
               path: /health/live
