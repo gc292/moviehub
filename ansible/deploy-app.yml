@@ -1,0 +1,18 @@
+- name: Deploy application manifests to the cluster
+  hosts: localhost
+  connection: local
+  vars:
+    kubeconfig_path: "{{ playbook_dir }}/kubeconfig"
+  tasks:
+    - name: Apply all k8s manifest directories
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        src: "{{ playbook_dir }}/../k8s/{{ item }}"
+        state: present
+      loop:
+        - users-db
+        - users-svc
+        - recs-db
+        - recs-svc
+        - ollama
+        - inference-svc
