@@ -1,0 +1,8 @@
+- name: Check if node already joined the cluster
+  stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: kubelet_conf
+
+- name: Join the cluster
+  command: "{{ hostvars[groups['control_plane'][0]].kubeadm_join_command }}"
+  when: not kubelet_conf.stat.exists

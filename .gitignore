@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+
+# Terraform — .tfstate is committed deliberately (shared team state, no
+# remote backend); .terraform/ (downloaded provider binaries) still isn't
+terraform/.terraform/
+terraform/*.tfplan
+terraform/terraform.tfvars
+
+# Ansible-generated, environment-specific — never hand-edit or commit
+ansible/inventory.ini
+ansible/kubeconfig

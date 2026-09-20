@@ -1,0 +1,17 @@
+- name: Prepare all nodes
+  hosts: k8s_cluster
+  become: true
+  roles:
+    - kubeadm-common
+
+- name: Initialize control plane
+  hosts: control_plane
+  become: true
+  roles:
+    - kubeadm-control-plane
+
+- name: Join workers to the cluster
+  hosts: workers
+  become: true
+  roles:
+    - kubeadm-worker
