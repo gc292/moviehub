@@ -106,10 +106,11 @@ resource "google_compute_instance" "control_plane" {
 }
 
 resource "google_compute_instance" "worker" {
-  count        = var.worker_count
-  name         = "psia-k8s-worker-${count.index}"
-  machine_type = var.worker_machine_type
-  tags         = ["k8s-node", "k8s-worker"]
+  count                     = var.worker_count
+  name                      = "psia-k8s-worker-${count.index}"
+  machine_type              = var.worker_machine_type
+  tags                      = ["k8s-node", "k8s-worker"]
+  allow_stopping_for_update = true
 
   boot_disk {
     initialize_params {
