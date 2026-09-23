@@ -8,6 +8,7 @@
     kubeadm init
     --pod-network-cidr=10.244.0.0/16
     --apiserver-advertise-address={{ ansible_default_ipv4.address }}
+    --apiserver-cert-extra-sans={{ ansible_host }}
   when: not admin_conf.stat.exists
 
 - name: Create .kube directory for ubuntu user
@@ -45,3 +46,11 @@
     src: /home/ubuntu/.kube/config
     dest: "{{ playbook_dir }}/kubeconfig"
     flat: true
+
+- name: Point fetched kubeconfig at the public IP (internal IP isn't reachable outside the VPC)
+  replace:
+    path: "{{ playbook_dir }}/kubeconfig"
+    regexp: "https://{{ ansible_default_ipv4.address }}:6443"
+    replace: "https://{{ ansible_host }}:6443"
+  delegate_to: localhost
+  become: false

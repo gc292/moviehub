@@ -44,6 +44,7 @@
       - ca-certificates
       - curl
       - gnupg
+      - conntrack
     update_cache: true
 
 - name: Add Docker apt key (for containerd)
@@ -67,9 +68,10 @@
     state: directory
 
 - name: Generate default containerd config
+  # The containerd.io apt package ships its own config.toml with the CRI
+  # plugin disabled (Docker doesn't need it); always regenerate so CRI is
+  # enabled for kubeadm/kubelet.
   shell: containerd config default > /etc/containerd/config.toml
-  args:
-    creates: /etc/containerd/config.toml
 
 - name: Enable SystemdCgroup in containerd config
   lineinfile:
