@@ -5,12 +5,12 @@ variable "project_id" {
 
 variable "region" {
   type    = string
-  default = "europe-west1"
+  default = "us-central1"
 }
 
 variable "zone" {
   type    = string
-  default = "europe-west1-b"
+  default = "us-central1-a"
 }
 
 variable "worker_count" {
