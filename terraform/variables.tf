@@ -25,7 +25,7 @@ variable "control_plane_machine_type" {
 
 variable "worker_machine_type" {
   type    = string
-  default = "e2-medium"
+  default = "e2-standard-4"
 }
 
 variable "ssh_pub_key_path" {
