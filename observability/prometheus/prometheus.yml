@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: users-svc
+    static_configs:
+      - targets: ["users-svc:8080"]
+
+  - job_name: recs-svc
+    static_configs:
+      - targets: ["recs-svc:8080"]
+
+  - job_name: inference-svc
+    static_configs:
+      - targets: ["inference-svc:8080"]
