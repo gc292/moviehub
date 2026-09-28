@@ -106,16 +106,16 @@ A push does not update running containers or Pods automatically.
 
 `k8s/users-db/` and `k8s/users-svc/` contain the database StatefulSet, PVC template,
 initialization SQL, ConfigMaps, development Secrets, Services and API Deployment.
-They were server-validated and applied to the local `kind-psia` cluster. Both Pods
+They were server-validated and applied to the local `kind-psia-local` cluster. Both Pods
 became ready; database tables, Service HTTP health and unauthenticated rejection
 were checked. Registration/login/profile updates have not yet been integration-tested.
 Other application components are not deployed to Kubernetes yet.
 
 ```bash
-kubectl --context kind-psia apply --dry-run=server -f k8s/users-db -f k8s/users-svc
-kubectl --context kind-psia apply -f k8s/users-db -f k8s/users-svc
-kubectl --context kind-psia get pods,svc,pvc
-kubectl --context kind-psia port-forward service/users-svc 8081:8080
+kubectl --context kind-psia-local apply --dry-run=server -f k8s/users-db -f k8s/users-svc
+kubectl --context kind-psia-local apply -f k8s/users-db -f k8s/users-svc
+kubectl --context kind-psia-local get pods,svc,pvc
+kubectl --context kind-psia-local port-forward service/users-svc 8081:8080
 ```
 
 The port-forward exposes the API at http://localhost:8081 while the command runs;
@@ -129,3 +129,56 @@ The users-svc Deployment uses:
 image: gc292/users-svc:1.0
 imagePullPolicy: IfNotPresent
 ```
+
+## Ops tooling — Prometheus & Grafana
+
+Step 4 of the course spec: every service exposes Prometheus metrics at
+`GET /metrics` (default Node process metrics plus `http_requests_total`,
+`http_request_duration_seconds`; recs-svc also exposes
+`recs_cache_hits_total`/`recs_cache_misses_total`, inference-svc exposes
+`ollama_request_duration_seconds`). A Prometheus server scrapes all three
+services and a Grafana dashboard (`g22 — Service Overview`, auto-provisioned)
+shows request rate, p95 latency, error rate, cache hit ratio, CPU and memory
+per service. Manifests/config live in `observability/` (Compose) and
+`k8s/prometheus/`, `k8s/grafana/` (Kubernetes) — the same scrape config and
+dashboard JSON in all three targets below.
+
+### Local (Docker Compose)
+
+```bash
+docker compose up -d prometheus grafana
+```
+
+- Prometheus: <http://localhost:9090> (Status → Targets should show
+  users-svc/recs-svc/inference-svc as `UP`)
+- Grafana: <http://localhost:3000>, login `admin`/`admin` → dashboard
+  "g22 — Service Overview"
+
+### Local Kubernetes (kind)
+
+```bash
+kubectl --context kind-psia-local apply -f k8s/prometheus -f k8s/grafana
+kubectl --context kind-psia-local get pods -l app=prometheus -l app=grafana
+kubectl --context kind-psia-local port-forward service/prometheus 9090:9090 &
+kubectl --context kind-psia-local port-forward service/grafana 3000:3000 &
+```
+
+Same URLs as Compose once the port-forwards are up. The application services
+(`k8s/users-svc`, `k8s/recs-svc`, `k8s/inference-svc`, etc.) must already be
+applied and `Running` for Prometheus to have anything to scrape.
+
+### Cloud cluster (Terraform + Ansible)
+
+```bash
+cd terraform && terraform apply -var="project_id=psia-g22-movieapp"
+cd ../ansible && ./generate-inventory.sh && ansible-playbook cluster.yml
+ansible-playbook deploy-app.yml   # applies every directory under ../k8s/, including prometheus/grafana
+KUBECONFIG=./kubeconfig kubectl get pods -l app=prometheus -l app=grafana
+KUBECONFIG=./kubeconfig kubectl port-forward service/prometheus 9090:9090 &
+KUBECONFIG=./kubeconfig kubectl port-forward service/grafana 3000:3000 &
+```
+
+`ansible/kubeconfig` is gitignored (it's a credential) and gets overwritten
+each time `cluster.yml` runs. Commit the updated `terraform.tfstate` /
+`terraform.tfstate.backup` right after `apply` or `destroy` — state is
+git-tracked, not a remote backend (see `terraform/README.md`).
