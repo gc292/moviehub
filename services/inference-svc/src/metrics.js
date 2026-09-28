@@ -29,4 +29,11 @@ function metricsMiddleware(req, res, next) {
   next();
 }
 
-module.exports = { register, metricsMiddleware };
+const ollamaRequestDuration = new client.Histogram({
+  name: 'ollama_request_duration_seconds',
+  help: 'Duration of calls to the Ollama backend',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+module.exports = { register, metricsMiddleware, ollamaRequestDuration };

@@ -29,4 +29,16 @@ function metricsMiddleware(req, res, next) {
   next();
 }
 
-module.exports = { register, metricsMiddleware };
+const recsCacheHitsTotal = new client.Counter({
+  name: 'recs_cache_hits_total',
+  help: 'Recommendation requests served from the SQL cache',
+  registers: [register],
+});
+
+const recsCacheMissesTotal = new client.Counter({
+  name: 'recs_cache_misses_total',
+  help: 'Recommendation requests that had no cached rows and were generated on the fly',
+  registers: [register],
+});
+
+module.exports = { register, metricsMiddleware, recsCacheHitsTotal, recsCacheMissesTotal };

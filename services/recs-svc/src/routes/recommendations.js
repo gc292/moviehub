@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../db/pool');
 const { requireAuth } = require('../middleware/auth');
+const { recsCacheHitsTotal, recsCacheMissesTotal } = require('../metrics');
 
 const router = express.Router();
 
@@ -51,8 +52,12 @@ router.get('/me', requireAuth, async (req, res) => {
     [userId]
   );
 
-  if (rows.length > 0) return res.json({ recommendations: rows, cached: true });
+  if (rows.length > 0) {
+    recsCacheHitsTotal.inc();
+    return res.json({ recommendations: rows, cached: true });
+  }
 
+  recsCacheMissesTotal.inc();
   try {
     const profile = await fetchProfile(req.token);
     const recommendations = await generateRecommendations(profile, []);
