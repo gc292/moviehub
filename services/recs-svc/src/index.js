@@ -1,9 +1,16 @@
 const express = require('express');
 const pool = require('./db/pool');
 const recommendationRoutes = require('./routes/recommendations');
+const { register, metricsMiddleware } = require('./metrics');
 
 const app = express();
 app.use(express.json());
+app.use(metricsMiddleware);
+
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
 
 app.get('/health/live', (req, res) => res.sendStatus(200));
 

@@ -129,12 +129,3 @@ The users-svc Deployment uses:
 image: gc292/users-svc:1.0
 imagePullPolicy: IfNotPresent
 ```
-
-Use `gc292/recs-svc:1.0` and `gc292/inference-svc:1.0` for the other application
-services. Registry images do not need `kind load docker-image` or
-`imagePullPolicy: Never`. Nodes need registry access; private repositories also
-need pull credentials. Database initialization SQL and the Ollama model download
-still need separate configuration.
-
-The course specification is `../project/README.md` in the surrounding course
-repository, outside a standalone clone of g22.

@@ -1,7 +1,14 @@
 const express = require('express');
+const { register, metricsMiddleware } = require('./metrics');
 
 const app = express();
 app.use(express.json());
+app.use(metricsMiddleware);
+
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://ollama:11434';
 const MODEL = process.env.OLLAMA_MODEL || 'llama3.2:3b';
