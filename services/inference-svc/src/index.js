@@ -1,5 +1,5 @@
 const express = require('express');
-const { register, metricsMiddleware } = require('./metrics');
+const { register, metricsMiddleware, ollamaRequestDuration } = require('./metrics');
 
 const app = express();
 app.use(express.json());
@@ -44,6 +44,10 @@ function parseModelOutput(raw) {
 
 app.post('/infer', async (req, res) => {
   const prompt = buildPrompt(req.body || {});
+  const start = process.hrtime.bigint();
+  const recordDuration = (outcome) => {
+    ollamaRequestDuration.observe({ outcome }, Number(process.hrtime.bigint() - start) / 1e9);
+  };
 
   try {
     const r = await fetch(`${OLLAMA_URL}/api/generate`, {
@@ -53,13 +57,16 @@ app.post('/infer', async (req, res) => {
     });
 
     if (!r.ok) {
+      recordDuration('backend_error');
       return res.status(502).json({ error: 'inference backend error' });
     }
 
     const data = await r.json();
     const recommendations = parseModelOutput(data.response || '');
+    recordDuration('success');
     res.json({ recommendations });
   } catch (err) {
+    recordDuration('exception');
     res.status(502).json({ error: 'inference failed', detail: err.message });
   }
 });
