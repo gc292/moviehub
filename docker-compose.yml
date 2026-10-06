@@ -121,6 +121,17 @@ services:
     depends_on:
       - prometheus
 
+  frontend:
+    image: gc292/frontend:1.0
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      users-svc:
+        condition: service_started
+      recs-svc:
+        condition: service_started
+
 volumes:
   users-db-data:
   recs-db-data:
