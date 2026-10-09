@@ -6,31 +6,43 @@ import AuthLayout from './AuthLayout';
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import NotFoundPage from './NotFoundPage';
+import RequireAuth from './RequireAuth';
+import RedirectIfAuthed from './RedirectIfAuthed';
 
 const router = createBrowserRouter([
   {
-    Component: AuthLayout,
+    Component: RedirectIfAuthed,
     children: [
       {
-        path: '/register',
-        Component: RegisterPage,
-      },
-      {
-        path: '/login',
-        Component: LoginPage,
+        Component: AuthLayout,
+        children: [
+          {
+            path: '/register',
+            Component: RegisterPage,
+          },
+          {
+            path: '/login',
+            Component: LoginPage,
+          },
+        ],
       },
     ],
   },
   {
-    Component: AppLayout,
+    Component: RequireAuth,
     children: [
       {
-        path: '/',
-        Component: RecommendationsPage,
-      },
-      {
-        path: '/profile',
-        Component: ProfilePage,
+        Component: AppLayout,
+        children: [
+          {
+            path: '/',
+            Component: RecommendationsPage,
+          },
+          {
+            path: '/profile',
+            Component: ProfilePage,
+          },
+        ],
       },
     ],
   },
