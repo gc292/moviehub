@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { decodeToken, isExpired } from './jwt';
 import { clearToken, getToken, setToken } from './tokenStorage';
 import { login as apiLogin } from '../api/auth';
@@ -23,10 +24,13 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
     return restored;
   });
 
+  const queryClient = useQueryClient();
+
   const logout = useCallback(() => {
     clearToken();
     setUser(null);
-  }, []);
+    queryClient.clear();
+  }, [queryClient]);
 
   const login = useCallback(async (credentials: Credentials) => {
     const { token } = await apiLogin(credentials);
