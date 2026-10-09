@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Credentials } from '../../api/types';
 import type { CredentialsSchema } from './credentialsSchemas';
+import styles from './CredentialsForm.module.css';
 
 export type CredentialsFormErrors = { form?: string; email?: string };
 
@@ -58,52 +59,77 @@ const CredentialsForm = ({
       .join(' ') || undefined;
 
   return (
-    <form onSubmit={handleSubmit(submit)} noValidate>
+    <form className={styles.form} onSubmit={handleSubmit(submit)} noValidate>
       <h1>{title}</h1>
 
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p role="status" className={styles.notice}>
+          {notice}
+        </p>
+      )}
 
-      <div>
+      <div className={styles.field}>
         <label htmlFor="email">Email</label>
         <input
           id="email"
+          className={styles.input}
           type="email"
           autoComplete="email"
           aria-invalid={!!errors.email}
           aria-describedby={errors.email ? 'email-error' : undefined}
           {...register('email')}
         />
-        {errors.email && <p id="email-error">{errors.email.message}</p>}
+        {errors.email && (
+          <p id="email-error" className={styles.error}>
+            {errors.email.message}
+          </p>
+        )}
       </div>
 
-      <div>
+      <div className={styles.field}>
         <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type={showPassword ? 'text' : 'password'}
-          autoComplete={passwordAutoComplete}
-          aria-invalid={!!errors.password}
-          aria-describedby={passwordDescribedBy}
-          {...register('password')}
-        />
-        <button
-          type="button"
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-          onClick={() => setShowPassword((s) => !s)}
-        >
-          {showPassword ? 'Hide' : 'Show'}
-        </button>
-        {passwordHint && <p id="password-hint">{passwordHint}</p>}
-        {errors.password && <p id="password-error">{errors.password.message}</p>}
+        <div className={styles.inputRow}>
+          <input
+            id="password"
+            className={styles.input}
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={passwordAutoComplete}
+            aria-invalid={!!errors.password}
+            aria-describedby={passwordDescribedBy}
+            {...register('password')}
+          />
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            onClick={() => setShowPassword((s) => !s)}
+          >
+            {showPassword ? 'Hide' : 'Show'}
+          </button>
+        </div>
+        {passwordHint && (
+          <p id="password-hint" className={styles.hint}>
+            {passwordHint}
+          </p>
+        )}
+        {errors.password && (
+          <p id="password-error" className={styles.error}>
+            {errors.password.message}
+          </p>
+        )}
       </div>
 
-      <button type="submit" disabled={isSubmitting}>
+      <button type="submit" className={styles.submit} disabled={isSubmitting}>
         {isSubmitting ? submittingLabel : submitLabel}
       </button>
 
-      {formError && <p role="alert">{formError}</p>}
+      {formError && (
+        <p role="alert" className={styles.alert}>
+          {formError}
+        </p>
+      )}
 
-      {footer}
+      <div className={styles.footer}>{footer}</div>
     </form>
   );
 };

@@ -1,10 +1,13 @@
 import { Outlet } from 'react-router';
+import styles from './AuthLayout.module.css';
 
 const AuthLayout = () => {
   return (
-    <div>
-      <Outlet />
-    </div>
+    <main className={styles.page}>
+      <div className={styles.card}>
+        <Outlet />
+      </div>
+    </main>
   );
 };
 
