@@ -1,0 +1,66 @@
+.shell {
+  max-width: 960px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.frame {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  border-bottom: 2px solid var(--border);
+}
+
+.nav {
+  display: flex;
+}
+
+.tab {
+  padding: 0.75rem 1.25rem;
+  border-right: 2px solid var(--border);
+  text-decoration: none;
+}
+
+.tab:hover {
+  background: var(--hover);
+}
+
+.tabActive {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.tabActive:hover {
+  background: var(--text);
+}
+
+.account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--border);
+}
+
+.email {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.logout {
+  align-self: stretch;
+  border: none;
+  border-left: 2px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.main {
+  padding: 2rem;
+}
