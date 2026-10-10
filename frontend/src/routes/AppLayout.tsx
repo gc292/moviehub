@@ -19,6 +19,9 @@ const AppLayout = () => {
             <NavLink to="/" end className={tabClass}>
               Recommendations
             </NavLink>
+            <NavLink to="/people" className={tabClass}>
+              People
+            </NavLink>
           </nav>
           <div className={styles.account}>
             <span className={styles.email}>{user?.email}</span>
