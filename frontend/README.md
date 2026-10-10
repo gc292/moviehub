@@ -6,7 +6,19 @@ recommendations, browse other users.
 **Stack:** React 19 · TypeScript (strict) · Vite · React Router · TanStack Query ·
 React Hook Form + Zod · CSS Modules · Vitest + Testing Library
 
-## Run
+## What's included
+
+- Auth: register (auto-login), login, logout, protected routes, JWT expiry handling
+- Profile: view/edit name, interests, bio
+- Recommendations: cached list, slow-load messages, error/retry, "Generate" for a fresh batch
+- People: browse other users, view a profile
+- Error page, 404, page titles
+- Docker (multi-stage → nginx) and a `frontend` service in `docker-compose.yml`
+- Kubernetes: `k8s/frontend/` (Deployment, Service, nginx ConfigMap) — picked up by `deploy-app.yml`
+- GitLab CI job: lint, type-check, tests, build (only when `frontend/` changes)
+- Docs: `frontend/docs/` (brief, decisions, API contract, mockups)
+
+## How to Run
 
 **Development** (hot reload) — start the backend first (`docker compose up -d` from the repo root):
 
@@ -44,6 +56,12 @@ so there is no CORS and the same code works everywhere:
 | Kubernetes  | nginx (ConfigMap in `../k8s/frontend/`) | `users-svc:8080`             | `recs-svc:8080`        |
 
 Keep `nginx.conf` and the ConfigMap identical when changing routes.
+
+## How it was tested
+
+- Compose: full flow incl. recommendations
+- kind: all pods Ready; login/profile/people work; recommendations show the error state (no Ollama in kind)
+- 15 unit/component tests pass
 
 ## Structure
 
