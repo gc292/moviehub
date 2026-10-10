@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: frontend-nginx-config
+
+data:
+  default.conf: |
+    server {
+        listen 80;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+        location /api/auth/ {
+            proxy_pass http://users-svc:8080/auth/;
+        }
+        location /api/profiles/ {
+            proxy_pass http://users-svc:8080/profiles/;
+        }
+        location /api/recommendations/ {
+            proxy_pass http://recs-svc:8080/recommendations/;
+            # AI generation is slow; recs-svc waits up to 30s for inference.
+            proxy_read_timeout 90s;
+        }
+    }
