@@ -1,8 +1,10 @@
 import ProfileCard from './ProfileCard';
+import { usePageTitle } from '../../usePageTitle';
 import styles from './People.module.css';
 import { usePeople } from './usePeople';
 
 const PeoplePage = () => {
+  usePageTitle('People');
   const peopleQuery = usePeople();
 
   const renderContent = () => {

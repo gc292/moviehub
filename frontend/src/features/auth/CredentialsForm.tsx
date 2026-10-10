@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { usePageTitle } from '../../usePageTitle';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import type { Credentials } from '../../api/types';
@@ -32,6 +33,7 @@ const CredentialsForm = ({
   onSubmit,
   footer,
 }: Props) => {
+  usePageTitle(title);
   const {
     register,
     handleSubmit,
