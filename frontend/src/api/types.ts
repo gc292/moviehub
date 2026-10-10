@@ -25,6 +25,8 @@ export interface Profile {
   bio: string | null;
 }
 
+export type PublicProfile = Omit<Profile, 'email'>;
+
 export interface Recommendation {
   title: string;
   reason: string;

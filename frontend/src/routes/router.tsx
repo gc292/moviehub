@@ -8,6 +8,8 @@ import RegisterPage from '../features/auth/RegisterPage';
 import NotFoundPage from './NotFoundPage';
 import RequireAuth from './RequireAuth';
 import RedirectIfAuthed from './RedirectIfAuthed';
+import PeoplePage from '../features/people/PeoplePage';
+import PersonPage from '../features/people/PersonPage';
 
 const router = createBrowserRouter([
   {
@@ -41,6 +43,14 @@ const router = createBrowserRouter([
           {
             path: '/profile',
             Component: ProfilePage,
+          },
+          {
+            path: '/people',
+            Component: PeoplePage,
+          },
+          {
+            path: '/people/:id',
+            Component: PersonPage,
           },
         ],
       },
