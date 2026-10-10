@@ -1,44 +1,31 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  max-width: 560px;
+  gap: 1.1rem;
+  max-width: 520px;
 }
 
 .field {
   display: grid;
-  grid-template-columns: 7rem 1fr;
-  align-items: center;
+  grid-template-columns: 6rem 1fr;
+  align-items: start;
   column-gap: 0.75rem;
   row-gap: 0.25rem;
 }
 
-.fieldTop {
-  align-items: start;
+.field > label,
+.field > span {
+  padding-top: 0.45rem;
 }
 
 .value {
-  padding: 0.5rem 0;
-}
-
-.input,
-.textarea {
-  width: 100%;
-  min-width: 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
+  padding-top: 0.45rem;
+  color: var(--muted);
 }
 
 .textarea {
   min-height: 6rem;
   resize: vertical;
-}
-
-.input[aria-invalid='true'],
-.textarea[aria-invalid='true'] {
-  border-color: var(--danger);
 }
 
 .hint,
@@ -60,11 +47,7 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-}
-
-.save {
-  min-width: 10rem;
-  font-size: 1.125rem;
+  margin-top: 0.5rem;
 }
 
 .status {

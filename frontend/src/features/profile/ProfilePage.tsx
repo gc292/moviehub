@@ -43,8 +43,8 @@ const ProfilePage = () => {
           <label htmlFor="display_name">Name</label>
           <input
             id="display_name"
-            className={styles.input}
             autoComplete="name"
+            maxLength={100}
             {...register('display_name')}
           />
         </div>
@@ -53,7 +53,6 @@ const ProfilePage = () => {
           <label htmlFor="interests">Interests</label>
           <input
             id="interests"
-            className={styles.input}
             aria-describedby="interests-hint"
             placeholder="sci-fi, thriller"
             {...register('interests')}
@@ -63,17 +62,13 @@ const ProfilePage = () => {
           </p>
         </div>
 
-        <div className={`${styles.field} ${styles.fieldTop}`}>
+        <div className={styles.field}>
           <label htmlFor="bio">Bio</label>
           <textarea id="bio" className={styles.textarea} {...register('bio')} />
         </div>
 
         <div className={styles.actions}>
-          <button
-            type="submit"
-            disabled={!isDirty || updateProfile.isPending}
-            className={styles.save}
-          >
+          <button type="submit" disabled={!isDirty || updateProfile.isPending}>
             {updateProfile.isPending ? 'Saving...' : 'Save'}
           </button>
           {updateProfile.isSuccess && !isDirty && (

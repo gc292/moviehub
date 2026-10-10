@@ -1,64 +1,55 @@
 .shell {
-  max-width: 960px;
-  margin: 2rem auto;
-  padding: 0 1rem;
+  max-width: 900px;
+  margin: 1.5rem auto 3rem;
+  padding: 0 1.25rem;
+}
+
+.brandRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.brand {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.email {
+  color: var(--muted);
 }
 
 .frame {
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
   overflow: hidden;
 }
 
-.topbar {
+.tabs {
   display: flex;
-  border-bottom: 2px solid var(--border);
-}
-
-.nav {
-  display: flex;
+  border-bottom: 2px solid var(--line);
 }
 
 .tab {
-  padding: 0.75rem 1.25rem;
-  border-right: 2px solid var(--border);
+  padding: 0.5rem 1.25rem;
+  border-right: 2px solid var(--line);
   text-decoration: none;
 }
 
 .tab:hover {
-  background: var(--hover);
+  background: var(--note);
 }
 
 .tabActive {
-  background: var(--text);
-  color: var(--surface);
-}
-
-.tabActive:hover {
-  background: var(--text);
-}
-
-.account {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding-left: 1rem;
-  border-left: 2px solid var(--border);
-}
-
-.email {
-  font-size: 0.875rem;
-  color: var(--muted);
+  background: var(--note);
+  font-weight: 600;
 }
 
 .logout {
-  align-self: stretch;
+  margin-left: auto;
   border: none;
-  border-left: 2px solid var(--border);
+  border-left: 2px solid var(--line);
   border-radius: 0;
-  background: transparent;
 }
 
 .main {

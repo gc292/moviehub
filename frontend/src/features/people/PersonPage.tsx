@@ -45,7 +45,7 @@ const PersonPage = () => {
     return (
       <>
         {backLink}
-        <div className={styles.box} role="alert">
+        <div className="sticky-note" role="alert">
           <p className={styles.alert}>Couldn't load this profile.</p>
           <button type="button" onClick={() => personQuery.refetch()}>
             Try again

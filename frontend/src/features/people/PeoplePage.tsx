@@ -10,7 +10,7 @@ const PeoplePage = () => {
 
     if (peopleQuery.isError) {
       return (
-        <div className={styles.box} role="alert">
+        <div className="sticky-note" role="alert">
           <p className={styles.alert}>Couldn't load people.</p>
           <button type="button" onClick={() => peopleQuery.refetch()}>
             Try again

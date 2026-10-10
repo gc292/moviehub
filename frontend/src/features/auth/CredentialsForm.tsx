@@ -100,7 +100,7 @@ const CredentialsForm = ({
           />
           <button
             type="button"
-            className={styles.toggle}
+            className={`text-button ${styles.toggle}`}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
             onClick={() => setShowPassword((s) => !s)}
           >

@@ -13,7 +13,7 @@ const ProfileCard = ({ profile, headingLevel: Heading, linkToDetail = false }: P
   const interests = profile.interests ?? [];
 
   return (
-    <article className={styles.card}>
+    <article className={`sketch-box ${styles.card}`}>
       <Heading className={styles.name}>
         {linkToDetail ? (
           <Link to={`/people/${profile.id}`} className={styles.nameLink}>

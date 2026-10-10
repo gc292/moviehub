@@ -10,9 +10,14 @@ const AppLayout = () => {
 
   return (
     <div className={styles.shell}>
-      <div className={styles.frame}>
-        <header className={styles.topbar}>
-          <nav className={styles.nav}>
+      <div className={styles.brandRow}>
+        <span className={styles.brand}>g22 movies</span>
+        <span className={styles.email}>{user?.email}</span>
+      </div>
+
+      <div className={`sketch-box ${styles.frame}`}>
+        <header>
+          <nav className={styles.tabs}>
             <NavLink to="/profile" className={tabClass}>
               Profile
             </NavLink>
@@ -22,13 +27,10 @@ const AppLayout = () => {
             <NavLink to="/people" className={tabClass}>
               People
             </NavLink>
-          </nav>
-          <div className={styles.account}>
-            <span className={styles.email}>{user?.email}</span>
             <button type="button" className={styles.logout} onClick={logout}>
               Log out
             </button>
-          </div>
+          </nav>
         </header>
         <main className={styles.main}>
           <Outlet />

@@ -12,7 +12,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 // State A
 export const EmptyInterests = () => (
-  <div className={styles.box}>
+  <div className="sticky-note">
     <p>Either your bio is empty or you didn't disclose your interests. Please tell us about it.</p>
     <Link to="/profile" className={styles.cta}>
       Add Bio/Interests
@@ -29,14 +29,14 @@ export const GeneratingMessage = ({ seconds }: { seconds: number }) => {
         : 'Almost there…';
 
   return (
-    <div className={styles.box} role="status">
+    <div className="sticky-note" role="status">
       <p>{message}</p>
     </div>
   );
 };
 
 export const LoadError = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-  <div className={styles.box} role="alert">
+  <div className="sticky-note" role="alert">
     <p className={styles.alert}>{message}</p>
     <button type="button" onClick={onRetry}>
       Try again
@@ -46,7 +46,7 @@ export const LoadError = ({ message, onRetry }: { message: string; onRetry: () =
 
 // State B
 export const RecommendationsTable = ({ items }: { items: Row[] }) => (
-  <div className={styles.tableWrap}>
+  <div className={`sketch-box ${styles.tableWrap}`}>
     <table className={styles.table}>
       <caption className="visually-hidden">Recommendations, most recent first</caption>
       <thead>
@@ -81,12 +81,7 @@ export const RecommendationsTable = ({ items }: { items: Row[] }) => (
 export const GenerateMore = ({ onGenerate, isGenerating, failed }: GenerateMoreProps) => (
   <div className={styles.generate}>
     <p className={styles.muted}>Would like to generate fresh batch? Click below.</p>
-    <button
-      type="button"
-      className={styles.generateButton}
-      onClick={onGenerate}
-      disabled={isGenerating}
-    >
+    <button type="button" onClick={onGenerate} disabled={isGenerating}>
       {isGenerating ? 'Generating…' : 'Generate!'}
     </button>
     {failed && (

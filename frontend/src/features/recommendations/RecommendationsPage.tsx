@@ -45,7 +45,7 @@ const RecommendationsPage = () => {
   return (
     <>
       <h1>Recommendations</h1>
-      <>{renderContent()}</>
+      {renderContent()}
     </>
   );
 };
