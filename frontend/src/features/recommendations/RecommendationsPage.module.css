@@ -1,0 +1,89 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 560px;
+}
+
+.cta {
+  color: var(--danger);
+  font-size: 1.125rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+
+.cta:hover {
+  background: var(--hover);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.alert {
+  color: var(--danger);
+}
+
+.tableWrap {
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table caption {
+  text-align: left;
+  padding: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+.table th,
+.table td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 2px solid var(--border);
+  border-right: 2px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th:last-child,
+.table td:last-child {
+  border-right: none;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.index,
+.date {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.generate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.generateButton {
+  min-width: 10rem;
+  font-size: 1.125rem;
+}
