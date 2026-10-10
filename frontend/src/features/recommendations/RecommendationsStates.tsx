@@ -10,7 +10,7 @@ type GenerateMoreProps = {
 };
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-// State A
+// state A - empty state
 export const EmptyInterests = () => (
   <div className="sticky-note">
     <p>Either your bio is empty or you didn't disclose your interests. Please tell us about it.</p>
@@ -20,6 +20,7 @@ export const EmptyInterests = () => (
   </div>
 );
 
+// state C - AI loading
 export const GeneratingMessage = ({ seconds }: { seconds: number }) => {
   const message =
     seconds < 8
@@ -35,16 +36,7 @@ export const GeneratingMessage = ({ seconds }: { seconds: number }) => {
   );
 };
 
-export const LoadError = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-  <div className="sticky-note" role="alert">
-    <p className={styles.alert}>{message}</p>
-    <button type="button" onClick={onRetry}>
-      Try again
-    </button>
-  </div>
-);
-
-// State B
+// state B - recommendations table
 export const RecommendationsTable = ({ items }: { items: Row[] }) => (
   <div className={`sketch-box ${styles.tableWrap}`}>
     <table className={styles.table}>
@@ -77,7 +69,7 @@ export const RecommendationsTable = ({ items }: { items: Row[] }) => (
   </div>
 );
 
-// State B
+// state B - generate more recommendations
 export const GenerateMore = ({ onGenerate, isGenerating, failed }: GenerateMoreProps) => (
   <div className={styles.generate}>
     <p className={styles.muted}>Would like to generate fresh batch? Click below.</p>
@@ -91,3 +83,5 @@ export const GenerateMore = ({ onGenerate, isGenerating, failed }: GenerateMoreP
     )}
   </div>
 );
+
+// state D - load Error (extracted into shared component) - frontend/src/componenents/LoadError.tsx
