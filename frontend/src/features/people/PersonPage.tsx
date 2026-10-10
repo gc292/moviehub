@@ -1,4 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router';
+import { usePageTitle } from '../../usePageTitle';
 import { ApiError } from '../../api/errors';
 import { useAuth } from '../../auth/useAuth';
 import ProfileCard from './ProfileCard';
@@ -12,6 +13,7 @@ const PersonPage = () => {
   const isMe = user?.id === id;
 
   const personQuery = usePerson(id, isValidId && !isMe);
+  usePageTitle(personQuery.data?.display_name?.trim() || 'Person');
 
   if (isMe) return <Navigate to="/profile" replace />;
 

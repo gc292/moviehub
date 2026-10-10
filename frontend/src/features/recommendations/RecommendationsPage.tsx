@@ -1,4 +1,5 @@
 import { useMyProfile } from '../profile/useMyProfile';
+import { usePageTitle } from '../../usePageTitle';
 import {
   EmptyInterests,
   GenerateMore,
@@ -11,6 +12,7 @@ import { useMyRecommendations } from './useMyRecommendations';
 import { useRefreshRecommendations } from './useRefreshRecommendations';
 
 const RecommendationsPage = () => {
+  usePageTitle('Recommendations');
   const profileQuery = useMyProfile();
   const profile = profileQuery.data;
   const hasInterests = (profile?.interests ?? []).length > 0 || (profile?.bio ?? '').trim() !== '';

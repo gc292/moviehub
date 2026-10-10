@@ -10,55 +10,61 @@ import RequireAuth from './RequireAuth';
 import RedirectIfAuthed from './RedirectIfAuthed';
 import PeoplePage from '../features/people/PeoplePage';
 import PersonPage from '../features/people/PersonPage';
+import RouteErrorPage from './RouteErrorPage';
 
 const router = createBrowserRouter([
   {
-    Component: RedirectIfAuthed,
+    ErrorBoundary: RouteErrorPage,
     children: [
       {
-        Component: AuthLayout,
+        Component: RedirectIfAuthed,
         children: [
           {
-            path: '/register',
-            Component: RegisterPage,
-          },
-          {
-            path: '/login',
-            Component: LoginPage,
+            Component: AuthLayout,
+            children: [
+              {
+                path: '/register',
+                Component: RegisterPage,
+              },
+              {
+                path: '/login',
+                Component: LoginPage,
+              },
+            ],
           },
         ],
       },
-    ],
-  },
-  {
-    Component: RequireAuth,
-    children: [
       {
-        Component: AppLayout,
+        Component: RequireAuth,
         children: [
           {
-            path: '/',
-            Component: RecommendationsPage,
-          },
-          {
-            path: '/profile',
-            Component: ProfilePage,
-          },
-          {
-            path: '/people',
-            Component: PeoplePage,
-          },
-          {
-            path: '/people/:id',
-            Component: PersonPage,
+            Component: AppLayout,
+            children: [
+              {
+                path: '/',
+                Component: RecommendationsPage,
+              },
+              {
+                path: '/profile',
+                Component: ProfilePage,
+              },
+              {
+                path: '/people',
+                Component: PeoplePage,
+              },
+              {
+                path: '/people/:id',
+                Component: PersonPage,
+              },
+            ],
           },
         ],
       },
+      {
+        path: '*',
+        Component: NotFoundPage,
+      },
     ],
-  },
-  {
-    path: '*',
-    Component: NotFoundPage,
   },
 ]);
 

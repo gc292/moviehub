@@ -1,4 +1,5 @@
 import { useForm } from 'react-hook-form';
+import { usePageTitle } from '../../usePageTitle';
 import { toFormValues, toUpdateRequest, type ProfileFormValues } from './profileForm';
 import styles from './ProfilePage.module.css';
 import { useMyProfile } from './useMyProfile';
@@ -6,6 +7,7 @@ import { useUpdateProfile } from './useUpdateProfile';
 import { useEffect } from 'react';
 
 const ProfilePage = () => {
+  usePageTitle('My profile');
   const { data: profile, isPending, isError, refetch } = useMyProfile();
   const updateProfile = useUpdateProfile();
   const {
