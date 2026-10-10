@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { usePageTitle } from '../../usePageTitle';
 import { ApiError } from '../../api/errors';
 import { useAuth } from '../../auth/useAuth';
+import LoadError from '../../components/LoadError';
 import ProfileCard from './ProfileCard';
 import styles from './People.module.css';
 import { usePerson } from './usePerson';
@@ -47,12 +48,7 @@ const PersonPage = () => {
     return (
       <>
         {backLink}
-        <div className="sticky-note" role="alert">
-          <p className={styles.alert}>Couldn't load this profile.</p>
-          <button type="button" onClick={() => personQuery.refetch()}>
-            Try again
-          </button>
-        </div>
+        <LoadError message="Couldn't load this profile." onRetry={() => personQuery.refetch()} />
       </>
     );
   }

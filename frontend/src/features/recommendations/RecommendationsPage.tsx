@@ -1,10 +1,10 @@
 import { useMyProfile } from '../profile/useMyProfile';
 import { usePageTitle } from '../../usePageTitle';
+import LoadError from '../../components/LoadError';
 import {
   EmptyInterests,
   GenerateMore,
   GeneratingMessage,
-  LoadError,
   RecommendationsTable,
 } from './RecommendationsStates';
 import { useElapsedSeconds } from './useElapsedSeconds';

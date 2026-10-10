@@ -1,3 +1,4 @@
+import LoadError from '../../components/LoadError';
 import ProfileCard from './ProfileCard';
 import { usePageTitle } from '../../usePageTitle';
 import styles from './People.module.css';
@@ -11,14 +12,7 @@ const PeoplePage = () => {
     if (peopleQuery.isPending) return <p className={styles.muted}>Loading people…</p>;
 
     if (peopleQuery.isError) {
-      return (
-        <div className="sticky-note" role="alert">
-          <p className={styles.alert}>Couldn't load people.</p>
-          <button type="button" onClick={() => peopleQuery.refetch()}>
-            Try again
-          </button>
-        </div>
-      );
+      return <LoadError message="Couldn't load people." onRetry={() => peopleQuery.refetch()} />;
     }
 
     if (peopleQuery.data.length === 0) {
