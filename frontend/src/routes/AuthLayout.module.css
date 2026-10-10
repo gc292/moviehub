@@ -1,0 +1,19 @@
+.page {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 10vh 1.25rem 2rem;
+}
+
+.brand {
+  display: block;
+  margin-bottom: 1.25rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 2rem;
+}

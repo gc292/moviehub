@@ -1,0 +1,62 @@
+# g22 frontend
+
+Web UI for the Movie Recommendation Hub: register/log in, edit your profile, get AI movie
+recommendations, browse other users.
+
+**Stack:** React 19 · TypeScript (strict) · Vite · React Router · TanStack Query ·
+React Hook Form + Zod · CSS Modules · Vitest + Testing Library
+
+## Run
+
+**Development** (hot reload) — start the backend first (`docker compose up -d` from the repo root):
+
+```bash
+npm install
+npm run dev            # http://localhost:5173
+```
+
+**As in production** (built files served by nginx), from the repo root:
+
+```bash
+docker compose up -d --build frontend   # http://localhost:8080
+```
+
+## Scripts
+
+| Script               | What it does                            |
+| -------------------- | --------------------------------------- |
+| `npm run dev`        | dev server with the API proxy           |
+| `npm run build`      | type-check + production build (`dist/`) |
+| `npm run lint`       | ESLint                                  |
+| `npm run type-check` | TypeScript only                         |
+| `npm test`           | Vitest (watch); `npx vitest run` once   |
+| `npm run format`     | Prettier                                |
+
+## How the API is reached
+
+The app only ever calls `/api/...`. A reverse proxy strips `/api` and forwards to the backend,
+so there is no CORS and the same code works everywhere:
+
+| Environment | Proxy                                   | `/api/auth`, `/api/profiles` | `/api/recommendations` |
+| ----------- | --------------------------------------- | ---------------------------- | ---------------------- |
+| dev         | Vite (`vite.config.ts`)                 | `localhost:8081`             | `localhost:8083`       |
+| Compose     | nginx (`nginx.conf`)                    | `users-svc:8080`             | `recs-svc:8080`        |
+| Kubernetes  | nginx (ConfigMap in `../k8s/frontend/`) | `users-svc:8080`             | `recs-svc:8080`        |
+
+Keep `nginx.conf` and the ConfigMap identical when changing routes.
+
+## Structure
+
+```
+src/
+  api/         fetch client, typed errors, API types, query client + keys
+  auth/        token storage, JWT decode, AuthProvider / useAuth
+  features/    auth, profile, recommendations, people — pages, hooks, styles
+  routes/      router, layouts, route guards, 404 and error pages
+```
+
+## Docs
+
+- [Design decisions](docs/decisions.md)
+- [API contract](docs/api-contract.md) — real request/response examples
+- [Brief](docs/brief.md) and [mockups](docs/g22-movie.png)

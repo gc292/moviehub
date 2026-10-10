@@ -1,9 +1,9 @@
 # g22 — Movie Recommendation Hub
 
 PSIA project: personalized movie recommendations with Node.js/Express, MariaDB
-and Ollama. The backend and local Compose stack are implemented. The frontend
-and background recommendation agent are not yet implemented; Kubernetes is work
-in progress.
+and Ollama. The backend, frontend and local Compose stack are implemented. The
+background recommendation agent is not yet implemented; Kubernetes is work in
+progress.
 
 ## Components and published images
 
@@ -12,6 +12,9 @@ in progress.
 | users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.0` | 8081 |
 | recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.0` | 8083 |
 | inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.0` | 8082 |
+| frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` (not yet pushed) | 8080 |
+
+See [frontend/README.md](frontend/README.md) for frontend development.
 
 Published application images target **Linux/amd64**. Each stateful backend has its
 own MariaDB 11 container/database. Ollama runs `llama3.2:3b`; `ollama-pull` downloads
@@ -48,6 +51,9 @@ curl -i http://localhost:8082/health/ready
 curl -i http://localhost:8083/health/ready
 docker compose logs --tail 100 users-svc recs-svc inference-svc
 ```
+
+Open the app at http://localhost:8080 (until `gc292/frontend:1.0` is published, build it
+locally with `docker compose up -d --build frontend`).
 
 See [users-svc](services/users-svc/README.md) for registration/login/profile
 examples and [inference-svc](services/inference-svc/README.md) for direct inference.
@@ -129,6 +135,21 @@ The users-svc Deployment uses:
 image: gc292/users-svc:1.0
 imagePullPolicy: IfNotPresent
 ```
+
+### Frontend
+
+`k8s/frontend/` contains the frontend Deployment, Service and a ConfigMap with the nginx
+config (same routes as `frontend/nginx.conf`). nginx needs the `users-svc` and `recs-svc`
+Services to exist when it starts. On kind, load the locally built image instead of pulling it:
+
+```bash
+docker compose build frontend
+kind load docker-image gc292/frontend:1.0 --name psia-local
+kubectl --context kind-psia-local apply -f k8s/frontend
+kubectl --context kind-psia-local port-forward service/frontend 8080:80   # http://localhost:8080
+```
+
+The kind cluster has its own databases, so register a new account there.
 
 ## Ops tooling — Prometheus & Grafana
 
