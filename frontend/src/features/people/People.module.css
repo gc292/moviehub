@@ -47,10 +47,6 @@
   color: var(--muted);
 }
 
-.alert {
-  color: var(--danger);
-}
-
 .back {
   display: inline-block;
   margin-bottom: 1.25rem;
