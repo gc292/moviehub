@@ -1,25 +1,6 @@
-.box {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
-  padding: 1.5rem;
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
-  max-width: 560px;
-}
-
 .cta {
-  color: var(--danger);
-  font-size: 1.125rem;
-  padding: 0.5rem 1.25rem;
-  border: 2px solid var(--border);
-  border-radius: var(--radius-sm);
-  text-decoration: none;
-}
-
-.cta:hover {
-  background: var(--hover);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .muted {
@@ -31,8 +12,6 @@
 }
 
 .tableWrap {
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
   overflow: hidden;
 }
 
@@ -41,19 +20,18 @@
   border-collapse: collapse;
 }
 
-.table caption {
-  text-align: left;
-  padding: 0 0 0.5rem;
-  color: var(--muted);
-}
-
 .table th,
 .table td {
-  padding: 0.6rem 0.75rem;
-  border-bottom: 2px solid var(--border);
-  border-right: 2px solid var(--border);
+  padding: 0.6rem 0.8rem;
+  border-bottom: 2px solid var(--line);
+  border-right: 2px solid var(--line);
   text-align: left;
   vertical-align: top;
+}
+
+.table th {
+  font-weight: 600;
+  background: var(--bg);
 }
 
 .table th:last-child,
@@ -69,6 +47,7 @@
 .date {
   white-space: nowrap;
   width: 1%;
+  color: var(--muted);
 }
 
 .title {
@@ -79,11 +58,6 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.6rem;
   margin-top: 1.5rem;
-}
-
-.generateButton {
-  min-width: 10rem;
-  font-size: 1.125rem;
 }

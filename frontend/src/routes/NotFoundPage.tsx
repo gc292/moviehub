@@ -4,7 +4,8 @@ import styles from './AuthLayout.module.css';
 const NotFoundPage = () => {
   return (
     <main className={styles.page}>
-      <div className={styles.card}>
+      <span className={styles.brand}>g22 movies</span>
+      <div className="sticky-note">
         <h1>Page not found</h1>
         <Link to="/">Go back to recommendations</Link>
       </div>
