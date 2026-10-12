@@ -30,8 +30,12 @@ npm run dev            # http://localhost:5173
 **As in production** (built files served by nginx), from the repo root:
 
 ```bash
-docker compose up -d --build frontend   # http://localhost:8080
+docker compose pull frontend
+docker compose up -d --no-build frontend   # http://localhost:8080
 ```
+
+This uses the published `gc292/frontend:1.0` image. To run local frontend changes,
+use `docker compose up -d --build frontend` instead.
 
 ## Scripts
 
