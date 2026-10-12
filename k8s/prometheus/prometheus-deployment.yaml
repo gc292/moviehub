@@ -6,6 +6,8 @@ metadata:
 
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
 
   selector:
     matchLabels:
@@ -17,9 +19,12 @@ spec:
         app: prometheus
 
     spec:
+      securityContext:
+        fsGroup: 65534
       containers:
         - name: prometheus
           image: prom/prometheus:latest
+          imagePullPolicy: IfNotPresent
 
           resources:
             requests:
@@ -60,4 +65,5 @@ spec:
           configMap:
             name: prometheus-config
         - name: data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: prometheus-data
