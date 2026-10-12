@@ -12,6 +12,7 @@ spec:
       containers:
         - name: ollama-pull
           image: ollama/ollama:latest
+          imagePullPolicy: IfNotPresent
 
           env:
             - name: OLLAMA_HOST
