@@ -5,6 +5,7 @@ cd "$(dirname "$0")/../terraform"
 
 CONTROL_IP=$(terraform output -raw control_plane_ip)
 WORKER_IPS=$(terraform output -json worker_ips | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))')
+INFERENCE_IP=$(terraform output -raw inference_ip)
 
 cd - > /dev/null
 
@@ -18,6 +19,10 @@ cd - > /dev/null
     echo "worker-$i ansible_host=$ip"
     i=$((i + 1))
   done <<< "$WORKER_IPS"
+  # Joins as an ordinary worker (same kubeadm-worker role); pinned to by
+  # the Ollama Deployment's nodeSelector on its k8s node name, not on
+  # this Ansible inventory hostname.
+  echo "inference ansible_host=$INFERENCE_IP"
   echo
   echo "[k8s_cluster:children]"
   echo "control_plane"
