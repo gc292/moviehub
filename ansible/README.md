@@ -8,7 +8,7 @@ the course spec), then deploys the application onto it.
 
 - The Terraform VMs must already exist (`terraform apply` in `../terraform/`)
 - `ansible-galaxy collection install -r requirements.yml` (installs
-  `kubernetes.core`, needed for `deploy-app.yml`)
+  `kubernetes.core` for deployment and `community.general` for kernel modules)
 
 ## 1. Generate the inventory
 

@@ -13,6 +13,19 @@
         patterns: "*.yaml"
       register: k8s_manifest_files
 
+    # Recheck the model on every deployment, even if an older Job completed.
+    # Removing the Job preserves the model PVC and permits template updates.
+    - name: Remove previous model bootstrap Job
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: batch/v1
+        kind: Job
+        name: ollama-pull
+        namespace: default
+        state: absent
+        wait: true
+        wait_timeout: 300
+
     - name: Apply all k8s manifest files
       kubernetes.core.k8s:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -20,3 +33,86 @@
         namespace: default
         state: present
       loop: "{{ k8s_manifest_files.files }}"
+
+    - name: Wait for metrics-server
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: apps/v1
+        kind: Deployment
+        name: metrics-server
+        namespace: kube-system
+        wait: true
+        wait_timeout: 300
+
+    - name: Wait for database replicas
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: apps/v1
+        kind: StatefulSet
+        name: "{{ item }}"
+        namespace: default
+      register: database_status
+      until: >-
+        database_status.resources | length == 1 and
+        (database_status.resources[0].status.readyReplicas | default(0) | int) ==
+        (database_status.resources[0].spec.replicas | int)
+      retries: 60
+      delay: 5
+      loop:
+        - users-db
+        - recs-db
+
+    - name: Wait for application and monitoring rollouts
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: apps/v1
+        kind: Deployment
+        name: "{{ item }}"
+        namespace: default
+      register: deployment_status
+      until: >-
+        deployment_status.resources | length == 1 and
+        (deployment_status.resources[0].status.observedGeneration | default(0) | int) >=
+        (deployment_status.resources[0].metadata.generation | int) and
+        (deployment_status.resources[0].status.updatedReplicas | default(0) | int) ==
+        (deployment_status.resources[0].spec.replicas | int) and
+        (deployment_status.resources[0].status.availableReplicas | default(0) | int) ==
+        (deployment_status.resources[0].spec.replicas | int) and
+        (deployment_status.resources[0].status.replicas | default(0) | int) ==
+        (deployment_status.resources[0].spec.replicas | int)
+      retries: 60
+      delay: 5
+      loop:
+        - ollama
+        - users-svc
+        - inference-svc
+        - recs-svc
+        - frontend
+        - prometheus
+        - grafana
+
+    - name: Wait for model download to complete
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: batch/v1
+        kind: Job
+        name: ollama-pull
+        namespace: default
+        wait: true
+        wait_timeout: 1200
+        wait_condition:
+          type: Complete
+          status: 'True'
+
+    - name: Wait for CPU metrics to activate autoscaling
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: autoscaling/v2
+        kind: HorizontalPodAutoscaler
+        name: user-svc-auto-scaling
+        namespace: default
+        wait: true
+        wait_timeout: 300
+        wait_condition:
+          type: ScalingActive
+          status: 'True'
