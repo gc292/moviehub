@@ -17,10 +17,33 @@ spec:
         app: ollama
 
     spec:
+      # Soft preference, not a hard nodeSelector: prefers the dedicated
+      # psia-k8s-inference node on the cloud cluster, falls back to any
+      # node when that hostname doesn't exist (e.g. kind-psia-local),
+      # so the same manifest works on both.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - psia-k8s-inference
+
       containers:
         - name: ollama
           image: ollama/ollama:latest
           imagePullPolicy: IfNotPresent
+
+          resources:
+            requests:
+              cpu: "4"
+              memory: 4Gi
+            limits:
+              cpu: "7"
+              memory: 6Gi
 
           ports:
             - name: http

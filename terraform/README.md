@@ -2,7 +2,8 @@
 
 Provisions the VMs for a **self-hosted** Kubernetes cluster on GCP — plain
 Compute Engine instances, no GKE (forbidden by the course spec). 1
-control-plane + 2 worker nodes, a VPC, and the firewall rules Kubernetes
+control-plane + 2 general worker nodes + 1 dedicated, bigger worker for
+Ollama inference (4 VMs total), a VPC, and the firewall rules Kubernetes
 needs (SSH, the API server on 6443, NodePort range, internal pod/service
 traffic).
 
@@ -67,10 +68,17 @@ terraform destroy -var="project_id=psia-g22-movieapp"
 
 ## Cost
 
-3x `e2-medium` (2 vCPU/4GB) in `europe-west1` ≈ $0.10/hour combined while
-running, drawn from the GCP trial credit. Boot disks (30GB × 3) keep
-billing a small amount even while VMs are stopped — `destroy` (not just
-stopping the VMs) is the only way to fully zero this out between sessions.
+1x `e2-medium` control-plane (2 vCPU/4GB) + 2x `e2-standard-4` general
+workers (4 vCPU/16GB each) + 1x `e2-highcpu-8` dedicated inference worker
+(8 vCPU/8GB) in `us-central1`, drawn from the GCP trial credit. Only the
+Ollama node needs the extra CPU for inference cold starts, so it's a
+separate, bigger VM rather than bumping every worker — check the GCP
+pricing calculator for current on-demand rates before a long-running
+session. Boot disks (30GB each × 4 VMs) and the four reserved static IPs
+(`google_compute_address`, added for the persistent-state advanced
+feature) keep billing a small amount even while VMs are stopped —
+`destroy` (not just stopping the VMs) is the only way to fully zero this
+out between sessions.
 
 ## After `apply`
 
