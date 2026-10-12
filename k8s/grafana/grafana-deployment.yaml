@@ -28,10 +28,10 @@ spec:
 
           resources:
             requests:
-              cpu: 100m
+              cpu: 200m
               memory: 256Mi
             limits:
-              cpu: 500m
+              cpu: "1"
               memory: 512Mi
 
           env:
@@ -61,7 +61,7 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 5
-            timeoutSeconds: 5
+            timeoutSeconds: 8
             failureThreshold: 12
 
           livenessProbe:
@@ -70,7 +70,7 @@ spec:
               port: http
             initialDelaySeconds: 45
             periodSeconds: 10
-            timeoutSeconds: 5
+            timeoutSeconds: 8
             failureThreshold: 6
 
       volumes:

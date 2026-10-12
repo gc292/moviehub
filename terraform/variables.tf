@@ -28,6 +28,11 @@ variable "worker_machine_type" {
   default = "e2-standard-4"
 }
 
+variable "inference_machine_type" {
+  type    = string
+  default = "e2-highcpu-8"
+}
+
 variable "ssh_pub_key_path" {
   type    = string
   default = "~/.ssh/id_rsa.pub"

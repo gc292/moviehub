@@ -83,6 +83,27 @@ resource "google_compute_firewall" "allow_ingress_http" {
   target_tags   = ["k8s-node"]
 }
 
+# Static external IPs so stopping/starting a VM keeps
+# the same address. kubeadm bakes the control-plane's external IP into the
+# API server cert's SAN list at init time, and Ansible's SSH inventory /
+# fetched kubeconfig both key off these addresses too — an ephemeral IP
+# would silently break all three on the next restart.
+resource "google_compute_address" "control_plane" {
+  name   = "psia-k8s-control-plane-ip"
+  region = var.region
+}
+
+resource "google_compute_address" "worker" {
+  count  = var.worker_count
+  name   = "psia-k8s-worker-${count.index}-ip"
+  region = var.region
+}
+
+resource "google_compute_address" "inference" {
+  name   = "psia-k8s-inference-ip"
+  region = var.region
+}
+
 resource "google_compute_instance" "control_plane" {
   name         = "psia-k8s-control-plane"
   machine_type = var.control_plane_machine_type
@@ -97,7 +118,9 @@ resource "google_compute_instance" "control_plane" {
 
   network_interface {
     subnetwork = google_compute_subnetwork.subnet.id
-    access_config {}
+    access_config {
+      nat_ip = google_compute_address.control_plane.address
+    }
   }
 
   metadata = {
@@ -121,7 +144,39 @@ resource "google_compute_instance" "worker" {
 
   network_interface {
     subnetwork = google_compute_subnetwork.subnet.id
-    access_config {}
+    access_config {
+      nat_ip = google_compute_address.worker[count.index].address
+    }
+  }
+
+  metadata = {
+    ssh-keys = "ubuntu:${file(var.ssh_pub_key_path)}"
+  }
+}
+
+# Dedicated, bigger node for Ollama -- the only CPU-hungry workload here.
+# Joins the cluster as an ordinary worker (same tags, same Ansible
+# [workers] group); k8s/ollama/ollama-deployment.yaml pins the Ollama pod
+# to it by hostname so the general workers stay right-sized for the
+# lightweight services.
+resource "google_compute_instance" "inference" {
+  name                      = "psia-k8s-inference"
+  machine_type              = var.inference_machine_type
+  tags                      = ["k8s-node", "k8s-worker"]
+  allow_stopping_for_update = true
+
+  boot_disk {
+    initialize_params {
+      image = "ubuntu-os-cloud/ubuntu-2204-lts"
+      size  = 30
+    }
+  }
+
+  network_interface {
+    subnetwork = google_compute_subnetwork.subnet.id
+    access_config {
+      nat_ip = google_compute_address.inference.address
+    }
   }
 
   metadata = {
