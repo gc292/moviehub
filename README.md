@@ -12,7 +12,7 @@ progress.
 | users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.0` | 8081 |
 | recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.0` | 8083 |
 | inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.0` | 8082 |
-| frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` (not yet pushed) | 8080 |
+| frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` | 8080 |
 
 See [frontend/README.md](frontend/README.md) for frontend development.
 
@@ -52,8 +52,8 @@ curl -i http://localhost:8083/health/ready
 docker compose logs --tail 100 users-svc recs-svc inference-svc
 ```
 
-Open the app at http://localhost:8080 (until `gc292/frontend:1.0` is published, build it
-locally with `docker compose up -d --build frontend`).
+Open the app at http://localhost:8080. The frontend image is included in the published
+stack; no local build is required.
 
 See [users-svc](services/users-svc/README.md) for registration/login/profile
 examples and [inference-svc](services/inference-svc/README.md) for direct inference.
@@ -140,14 +140,18 @@ imagePullPolicy: IfNotPresent
 
 `k8s/frontend/` contains the frontend Deployment, Service and a ConfigMap with the nginx
 config (same routes as `frontend/nginx.conf`). nginx needs the `users-svc` and `recs-svc`
-Services to exist when it starts. On kind, load the locally built image instead of pulling it:
+Services to exist when it starts. The Deployment pulls the published
+`gc292/frontend:1.0` image when it is not already available on the node:
 
 ```bash
-docker compose build frontend
-kind load docker-image gc292/frontend:1.0 --name psia-local
 kubectl --context kind-psia-local apply -f k8s/frontend
 kubectl --context kind-psia-local port-forward service/frontend 8080:80   # http://localhost:8080
 ```
+
+For local frontend changes, run `docker compose build frontend` and
+`kind load docker-image gc292/frontend:1.0 --name psia-local` before applying the
+Deployment. If it is already running, restart it with
+`kubectl --context kind-psia-local rollout restart deployment/frontend`.
 
 The kind cluster has its own databases, so register a new account there.
 
