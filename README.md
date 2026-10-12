@@ -203,3 +203,60 @@ KUBECONFIG=./kubeconfig kubectl port-forward service/grafana 3000:3000 &
 each time `cluster.yml` runs. Commit the updated `terraform.tfstate` /
 `terraform.tfstate.backup` right after `apply` or `destroy` — state is
 git-tracked, not a remote backend (see `terraform/README.md`).
+
+## Persistent state across infrastructure shutdown
+
+Advanced feature (course spec): the cloud cluster's VMs can be **stopped**
+and **started** — not destroyed — without losing any application state
+(users-db, recs-db, the Ollama model). This has been verified end-to-end: a
+registered user's profile and a cached recommendation, plus the pulled
+Ollama model, all survived a real `gcloud compute instances stop`/`start`
+cycle with no Ansible rerun.
+
+### Why this works
+
+- `terraform/main.tf` reserves a static external IP (`google_compute_address`)
+  per VM, wired into each instance's `access_config.nat_ip`. Without this,
+  GCP reassigns a new ephemeral IP on every start, which breaks the Ansible
+  SSH inventory, the fetched kubeconfig's `server:` address, and — more
+  subtly — the kubeadm API server certificate's SAN list (baked in once at
+  `kubeadm init` time from `ansible_host`). A changed IP means `kubectl`
+  fails with a TLS error even after regenerating the inventory.
+- `containerd` and `kubelet` are installed with `systemd: enabled: true`
+  (not just started), so both come back on boot automatically.
+- Database and Ollama-model data live on `local-path-provisioner` PVs,
+  which are hostPath directories on each node's **boot disk** — stopping a
+  VM (unlike destroying it) never touches the boot disk.
+
+### Stop the infrastructure
+
+```bash
+gcloud compute instances stop psia-k8s-control-plane psia-k8s-worker-0 psia-k8s-worker-1 \
+  --zone=us-central1-a --project=psia-g22-movieapp
+```
+
+Compute billing for the VMs stops; the reserved static IPs and all disks
+(including PVC data) are retained and keep billing a small amount — see
+`terraform/README.md`'s cost notes. This is **not** the same as
+`terraform destroy`, which deletes the disks and loses all state.
+
+### Start it back up
+
+```bash
+gcloud compute instances start psia-k8s-control-plane psia-k8s-worker-0 psia-k8s-worker-1 \
+  --zone=us-central1-a --project=psia-g22-movieapp
+```
+
+Wait roughly 30–60s for SSH, then kubectl, to respond — no need to rerun
+`generate-inventory.sh`, `cluster.yml`, or `deploy-app.yml`:
+
+```bash
+cd ansible
+ansible all -i inventory.ini -m ping                 # same inventory.ini as before
+KUBECONFIG=./kubeconfig kubectl get nodes             # same kubeconfig as before
+KUBECONFIG=./kubeconfig kubectl get pods
+```
+
+Pods restart in place (same node, same PVC) within roughly a minute of the
+node reporting `Ready`; StatefulSet pods (`users-db-0`, `recs-db-0`) reuse
+their existing PVC data automatically, no re-seeding needed.
