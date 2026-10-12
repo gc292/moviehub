@@ -23,7 +23,7 @@ To build local source changes instead:
 docker compose up -d --build
 ```
 
-Local builds reuse the `gc292/users-svc:1.0` local tag without publishing it.
+Local builds reuse the `gc292/users-svc:1.1` local tag without publishing it.
 Run `docker compose pull` to restore the published image.
 
 This starts:

@@ -47,6 +47,20 @@
   command: "kubectl patch storageclass local-path -p '{\"metadata\": {\"annotations\":{\"storageclass.kubernetes.io/is-default-class\":\"true\"}}}'"
   when: not admin_conf.stat.exists
 
+- name: Copy versioned metrics-server manifests
+  copy:
+    src: "{{ playbook_dir }}/../k8s/metrics-server/components.yaml"
+    dest: /etc/kubernetes/metrics-server.yaml
+    mode: '0644'
+
+- name: Install metrics-server for CPU autoscaling
+  become_user: ubuntu
+  environment:
+    KUBECONFIG: /home/ubuntu/.kube/config
+  command: kubectl apply -f /etc/kubernetes/metrics-server.yaml
+  register: metrics_server_apply
+  changed_when: "'created' in metrics_server_apply.stdout or 'configured' in metrics_server_apply.stdout"
+
 - name: Generate join command
   command: kubeadm token create --print-join-command
   register: join_command_raw

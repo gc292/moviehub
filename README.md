@@ -9,9 +9,9 @@ progress.
 
 | Service | Purpose | Docker Hub image | Host port |
 |---|---|---|---|
-| users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.0` | 8081 |
-| recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.0` | 8083 |
-| inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.0` | 8082 |
+| users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.1` | 8081 |
+| recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.1` | 8083 |
+| inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.1` | 8082 |
 | frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` | 8080 |
 
 See [frontend/README.md](frontend/README.md) for frontend development.
@@ -100,8 +100,8 @@ Use a new version tag after testing. Example for a future users-svc release:
 
 ```bash
 docker login
-docker build -t gc292/users-svc:1.1 services/users-svc
-docker push gc292/users-svc:1.1
+docker build -t gc292/users-svc:1.2 services/users-svc
+docker push gc292/users-svc:1.2
 ```
 
 Repeat for changed services and update their image references in root/standalone
@@ -132,7 +132,7 @@ not provision the cluster and are not the complete cloud/IaC solution.
 The users-svc Deployment uses:
 
 ```yaml
-image: gc292/users-svc:1.0
+image: gc292/users-svc:1.1
 imagePullPolicy: IfNotPresent
 ```
 
@@ -181,9 +181,14 @@ docker compose up -d prometheus grafana
 
 ### Local Kubernetes (kind)
 
+Apply `k8s/metrics-server` for CPU autoscaling. The versioned v0.8.0 manifest
+uses `--kubelet-insecure-tls` for the lab's self-signed kubelet certificates;
+remove that argument when kubelets use trusted serving certificates.
+
 ```bash
+kubectl --context kind-psia-local apply -f k8s/metrics-server
 kubectl --context kind-psia-local apply -f k8s/prometheus -f k8s/grafana
-kubectl --context kind-psia-local get pods -l app=prometheus -l app=grafana
+kubectl --context kind-psia-local get pods -l 'app in (prometheus,grafana)'
 kubectl --context kind-psia-local port-forward service/prometheus 9090:9090 &
 kubectl --context kind-psia-local port-forward service/grafana 3000:3000 &
 ```
@@ -192,16 +197,28 @@ Same URLs as Compose once the port-forwards are up. The application services
 (`k8s/users-svc`, `k8s/recs-svc`, `k8s/inference-svc`, etc.) must already be
 applied and `Running` for Prometheus to have anything to scrape.
 
+Prometheus and Grafana store data in PVCs (5Gi and 1Gi) using the cluster's
+default StorageClass. Their Deployments use `Recreate` so one Pod writes to
+each volume at a time. Existing `emptyDir` data is not migrated automatically.
+Backend images `1.1` include `/metrics`; the old `1.0` images do not.
+
 ### Cloud cluster (Terraform + Ansible)
 
 ```bash
 cd terraform && terraform apply -var="project_id=psia-g22-movieapp"
 cd ../ansible && ./generate-inventory.sh && ansible-playbook cluster.yml
-ansible-playbook deploy-app.yml   # applies every directory under ../k8s/, including prometheus/grafana
-KUBECONFIG=./kubeconfig kubectl get pods -l app=prometheus -l app=grafana
+ansible-playbook deploy-app.yml   # applies manifests and waits for workloads, CPU metrics and model
+KUBECONFIG=./kubeconfig kubectl get pods -l 'app in (prometheus,grafana)'
 KUBECONFIG=./kubeconfig kubectl port-forward service/prometheus 9090:9090 &
 KUBECONFIG=./kubeconfig kubectl port-forward service/grafana 3000:3000 &
 ```
+
+Cluster provisioning installs the versioned metrics-server manifest. Deployment
+also applies it, waits up to five minutes per workload and CPU-metrics check,
+and allows up to twenty minutes for the Ollama model Job to complete.
+The model Job is recreated on each deployment to verify the model again;
+its PVC is retained and cached model files are reused. Infrastructure images
+use `IfNotPresent` to reuse images already available on the node.
 
 `ansible/kubeconfig` is gitignored (it's a credential) and gets overwritten
 each time `cluster.yml` runs. Commit the updated `terraform.tfstate` /

@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: recs-svc
-          image: gc292/recs-svc:1.0
+          image: gc292/recs-svc:1.1
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: users-svc
-          image: gc292/users-svc:1.0
+          image: gc292/users-svc:1.1
           imagePullPolicy: IfNotPresent
 
           resources:

@@ -6,6 +6,8 @@ metadata:
 
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
 
   selector:
     matchLabels:
@@ -17,9 +19,12 @@ spec:
         app: grafana
 
     spec:
+      securityContext:
+        fsGroup: 472
       containers:
         - name: grafana
           image: grafana/grafana:latest
+          imagePullPolicy: IfNotPresent
 
           resources:
             requests:
@@ -79,4 +84,5 @@ spec:
           configMap:
             name: grafana-dashboard-g22-overview
         - name: data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: grafana-data
