@@ -1,22 +1,28 @@
 # g22 — Movie Recommendation Hub
 
 PSIA project: personalized movie recommendations with Node.js/Express, MariaDB
-and Ollama. The backend, frontend and local Compose stack are implemented. The
-background recommendation agent is not yet implemented; Kubernetes is work in
-progress.
+and Ollama. Users register, describe their tastes in a profile and get
+LLM-generated recommendations; a background agent pre-generates them so they
+are waiting at login. The stack runs three ways: Docker Compose, a local `kind`
+cluster, and a self-hosted `kubeadm` cluster on GCP provisioned with Terraform
+and Ansible. It is monitored with Prometheus and Grafana, and the cloud cluster
+keeps its state across a full VM stop/start (the advanced feature).
 
 ## Components and published images
 
 | Service | Purpose | Docker Hub image | Host port |
 |---|---|---|---|
 | users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.1` | 8081 |
-| recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.1` | 8083 |
+| recs-svc | Recommendations and SQL cache | `joaoconceicao/recs-svc:1.2` | 8083 |
+| recs-agent | Background agent that pre-generates recommendations | same image as recs-svc, runs `node src/agent.js` | none |
 | inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.1` | 8082 |
 | frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` | 8080 |
 
 See [frontend/README.md](frontend/README.md) for frontend development.
 
-Published application images target **Linux/amd64**. Each stateful backend has its
+Published application images target **Linux/amd64**. `recs-svc` is published under
+`joaoconceicao/` (tag `1.2` is the first to include the background agent); the other
+images are under `gc292/`. Each stateful backend has its
 own MariaDB 11 container/database. Ollama runs `llama3.2:3b`; `ollama-pull` downloads
 that model. Database data and the model live in named volumes, not application
 images. MariaDB and Ollama continue to use their upstream images.
@@ -75,10 +81,12 @@ docker compose up -d --build
 docker compose up -d --build users-svc
 ```
 
-These builds replace the corresponding local `gc292/*:1.0` tags; they do not push
+These builds replace the corresponding local image tags; they do not push
 anything. To restore the published version, run `docker compose pull` followed by
 `docker compose up -d --no-build`. Source is copied into images, so edits require
-rebuilding. There is no automated test suite or npm build script.
+rebuilding. Automated checks: `npm test` in `services/recs-svc` (the background
+agent's selection logic, on Node's built-in test runner) and the frontend's own
+lint, type-check and vitest suite (see `frontend/README.md`).
 
 Standalone Compose files exist in users-svc and inference-svc. They are alternatives
 to the root stack and use the same host ports; do not run both simultaneously.
@@ -114,8 +122,9 @@ A push does not update running containers or Pods automatically.
 initialization SQL, ConfigMaps, development Secrets, Services and API Deployment.
 They were server-validated and applied to the local `kind-psia-local` cluster. Both Pods
 became ready; database tables, Service HTTP health and unauthenticated rejection
-were checked. Registration/login/profile updates have not yet been integration-tested.
-Other application components are not deployed to Kubernetes yet.
+were checked. The other services (`recs-svc`, `inference-svc`, `recs-db`, `ollama`,
+`frontend`) and the `recs-agent` CronJob have their own directories under `k8s/` and
+are applied the same way (the cloud playbook applies them all).
 
 ```bash
 kubectl --context kind-psia-local apply --dry-run=server -f k8s/users-db -f k8s/users-svc
@@ -154,6 +163,38 @@ Deployment. If it is already running, restart it with
 `kubectl --context kind-psia-local rollout restart deployment/frontend`.
 
 The kind cluster has its own databases, so register a new account there.
+
+## Background agent
+
+`recs-agent` pre-generates recommendations so they are already cached when a user
+logs in. It reuses the recs-svc image (`node src/agent.js`): it lists profiles from
+users-svc with a short-lived service JWT, picks users with a non-empty bio or interests
+whose newest cached row is missing or stale (never-cached first, then stalest first),
+and generates and stores recommendations for each, sequentially. A failure for one user
+is logged and skipped. Logs contain user ids and counts only, never profile text.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AGENT_MAX_USERS` | `5` | Users processed per run (Ollama is CPU-only) |
+| `AGENT_STALE_HOURS` | `24` | Age after which cached rows are regenerated |
+| `AGENT_INTERVAL_SECONDS` | unset | Loop every N seconds; unset runs once and exits |
+
+Compose runs it as the `recs-agent` service looping every 300s
+(`AGENT_INTERVAL_SECONDS=30 docker compose up -d recs-agent` to speed it up):
+
+```bash
+docker compose logs -f recs-agent
+```
+
+Kubernetes runs it as the CronJob `k8s/recs-svc/recs-agent-cronjob.yaml` (every 5
+minutes, `concurrencyPolicy: Forbid`, no retries):
+
+```bash
+kubectl get cronjob,jobs
+kubectl logs job/<job-name>
+```
+
+Unit tests for the selection logic: `npm test` in `services/recs-svc`.
 
 ## Ops tooling — Prometheus & Grafana
 

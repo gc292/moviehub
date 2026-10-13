@@ -76,7 +76,7 @@ services:
       - ollama
 
   recs-svc:
-    image: gc292/recs-svc:1.1
+    image: joaoconceicao/recs-svc:1.2
     build: ./services/recs-svc
     environment:
       DB_HOST: recs-db
@@ -88,6 +88,28 @@ services:
       INFERENCE_SVC_URL: http://inference-svc:8080
     ports:
       - "8083:8080"
+    depends_on:
+      recs-db:
+        condition: service_healthy
+      users-svc:
+        condition: service_started
+      inference-svc:
+        condition: service_started
+
+  recs-agent:
+    image: joaoconceicao/recs-svc:1.2
+    build: ./services/recs-svc
+    command: ["node", "src/agent.js"]
+    restart: unless-stopped
+    environment:
+      DB_HOST: recs-db
+      DB_USER: recs_svc
+      DB_PASSWORD: svcpw
+      DB_NAME: recsdb
+      JWT_SECRET: devsecret
+      USERS_SVC_URL: http://users-svc:8080
+      INFERENCE_SVC_URL: http://inference-svc:8080
+      AGENT_INTERVAL_SECONDS: ${AGENT_INTERVAL_SECONDS:-300}
     depends_on:
       recs-db:
         condition: service_healthy
