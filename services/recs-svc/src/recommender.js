@@ -11,7 +11,7 @@ async function generateRecommendations(profile, exclude) {
       bio: profile.bio || '',
       exclude,
     }),
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(60000),
   });
   if (!r.ok) throw new Error(`inference-svc returned ${r.status}`);
   const data = await r.json();

@@ -13,7 +13,7 @@ keeps its state across a full VM stop/start (the advanced feature).
 | Service | Purpose | Docker Hub image | Host port |
 |---|---|---|---|
 | users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.1` | 8081 |
-| recs-svc | Recommendations and SQL cache | `joaoconceicao/recs-svc:1.2` | 8083 |
+| recs-svc | Recommendations and SQL cache | `joaoconceicao/recs-svc:1.3` | 8083 |
 | recs-agent | Background agent that pre-generates recommendations | same image as recs-svc, runs `node src/agent.js` | none |
 | inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.1` | 8082 |
 | frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` | 8080 |
@@ -21,7 +21,7 @@ keeps its state across a full VM stop/start (the advanced feature).
 See [frontend/README.md](frontend/README.md) for frontend development.
 
 Published application images target **Linux/amd64**. `recs-svc` is published under
-`joaoconceicao/` (tag `1.2` is the first to include the background agent); the other
+`joaoconceicao/` (tag `1.2` is the first to include the background agent; `1.3` raises the inference timeout to 60s); the other
 images are under `gc292/`. Each stateful backend has its
 own MariaDB 11 container/database. Ollama runs `llama3.2:3b`; `ollama-pull` downloads
 that model. Database data and the model live in named volumes, not application
@@ -206,8 +206,19 @@ Step 4 of the course spec: every service exposes Prometheus metrics at
 services and a Grafana dashboard (`g22 — Service Overview`, auto-provisioned)
 shows request rate, p95 latency, error rate, cache hit ratio, CPU and memory
 per service. Manifests/config live in `observability/` (Compose) and
-`k8s/prometheus/`, `k8s/grafana/` (Kubernetes) — the same scrape config and
-dashboard JSON in all three targets below.
+`k8s/prometheus/`, `k8s/grafana/` (Kubernetes); the dashboard JSON is the same in
+all three targets below.
+
+On Kubernetes, Prometheus scrapes **every Pod**, not the Service: headless
+Services (`k8s/prometheus/prometheus-targets.yaml`) plus `dns_sd_configs` give one
+target per replica. Scraping the normal Service would hit a random replica each
+time and make counters jagged once an HPA scales a service out. Compose runs one
+container per service, so its config (`observability/prometheus/prometheus.yml`)
+keeps plain `static_configs`.
+
+Autoscaling: `users-svc` (HPA at 15% CPU, 1-10 replicas, a deliberately low
+demo target) and `recs-svc` (50% CPU, 1-5) scale on CPU via metrics-server.
+Check with `kubectl get hpa`; `kubectl describe hpa <name>` lists scaling events.
 
 ### Local (Docker Compose)
 
@@ -219,6 +230,24 @@ docker compose up -d prometheus grafana
   users-svc/recs-svc/inference-svc as `UP`)
 - Grafana: <http://localhost:3000>, login `admin`/`admin` → dashboard
   "g22 — Service Overview"
+
+### Load demo
+
+`just bench 180` (needs port-forwards to users-svc on 8081 and recs-svc on 8083) runs
+`scripts/bench.mjs`: it registers a few users, warms their recommendation cache, then
+drives mixed traffic (profile reads, cached recommendations, bcrypt logins) and prints
+a per-endpoint latency table. Open Grafana first and run `kubectl get hpa -w` alongside
+to watch the services scale. Tunables: `CONCURRENCY` (default 20), `USERS` (3),
+`USERS_URL`, `RECS_URL`. For a cloud run, point both URLs at the frontend NodePort
+plus `/api` (`just urls`, then `just expose`) so kube-proxy balances load across replicas;
+`kubectl port-forward` pins to one Pod and defeats the autoscalers.
+`just bench-cloud [duration] [concurrency] [keep=yes]` does all of this: it exposes the
+NodePorts, prints the Grafana/Prometheus URLs, runs the load with the Prometheus summary,
+and closes the NodePorts again (NodePort numbers change on every expose; `keep=yes` leaves
+them open). With `bench.mjs` directly, set `PROM_URL`
+(and optionally `GRAFANA_URL`) to append what Prometheus recorded during the run:
+targets up, peak replicas, req/s, p95, CPU, counter resets and cache hit ratio. It leaves `bench*@test.dev` users behind. The error-rate panel
+counts 5xx only, so it stays flat on a healthy system.
 
 ### Local Kubernetes (kind)
 
