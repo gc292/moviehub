@@ -84,7 +84,7 @@
     },
     {
       "id": 6,
-      "title": "Process resident memory by service",
+      "title": "Process resident memory by service (largest Pod)",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -92,7 +92,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "process_resident_memory_bytes",
+          "expr": "max(process_resident_memory_bytes) by (job)",
           "legendFormat": "{{job}}"
         }
       ]

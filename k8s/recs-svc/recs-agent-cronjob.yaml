@@ -26,7 +26,7 @@ spec:
 
           containers:
             - name: recs-agent
-              image: joaoconceicao/recs-svc:1.2
+              image: joaoconceicao/recs-svc:1.3
               imagePullPolicy: IfNotPresent
 
               command: ["node", "src/agent.js"]
