@@ -16,7 +16,7 @@
 \title{Group 22 -- Movie Recommendation Hub}
 \titlerunning{Group 22 -- Movie Recommendation Hub}
 
-\author{Jo\~ao Concei\c{c}\~ao (IST109480) \and Guilherme Caria \and Sarthak Joshi}
+\author{Jo\~ao Concei\c{c}\~ao (IST109480) \and Guilherme Caria (IST121557) \and Sarthak Joshi (IST119818)}
 \authorrunning{Concei\c{c}\~ao et al.}
 \institute{Instituto Superior T\'ecnico, Universidade de Lisboa, Portugal}
 
@@ -47,8 +47,7 @@ recommendations read path under increasing client concurrency.
 
 We built a personalized movie recommendation system as the subject
 of the PSIA (Plataformas de Suporte a Inteligência Artificial) course
-project. The application lets a user register, describe their taste in a
-free-text profile, and request a batch of movie recommendations generated
+project. The application lets a user register, describe their taste in an interests list and a bio, and request a batch of movie recommendations generated
 by a locally-hosted LLM (Llama 3.2 3B, served via Ollama) based on that
 profile. Recommendations are cached per user so that repeat requests are
 served from the database rather than re-invoking the model.
@@ -98,10 +97,7 @@ communicating over plain HTTP within a private network:
   recommendations or stale ones (at most five per run, sequentially, since
   Ollama is CPU-only), and calls \textbf{inference-svc} to fill
   \textbf{recs-db}, so recommendations are waiting at login.
-\item \textbf{frontend} -- a static single-page application (React/Vite,
-  served via nginx) that exercises the above APIs: registration/login,
-  a profile editor, and a recommendations view with cache-aware loading
-  states.
+\item \textbf{frontend} -- a React/Vite SPA served by nginx, which also reverse-proxies /api to users-svc and recs-svc (single origin, no CORS): registration/login, profile editing, browsing other users, and a recommendations view that handles cache, slow generation and errors.
 \end{itemize}
 
 Each backend service exposes \texttt{/health/live} and
