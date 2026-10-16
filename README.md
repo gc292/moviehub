@@ -273,6 +273,23 @@ Backend images `1.1` include `/metrics`; the old `1.0` images do not.
 
 ### Cloud cluster (Terraform + Ansible)
 
+Prerequisites: Terraform, Google Cloud CLI, Ansible, kubectl, just and Python's
+`kubernetes` package. On Ubuntu, `sudo apt install python3-kubernetes` supplies the
+Python dependency used by the deployment playbook. Install the Ansible collections
+with `ansible-galaxy collection install -r ansible/requirements.yml`.
+Authenticate Terraform separately with `gcloud auth application-default login
+--scopes=https://www.googleapis.com/auth/cloud-platform`. Set
+`TF_VAR_ssh_pub_key_path` to your public SSH key's absolute path and
+`ANSIBLE_PRIVATE_KEY_FILE` to the matching private key. The inventory generator
+always writes `ansible/inventory.ini`, regardless of the caller's directory.
+
+From the repository root, use `just tf-plan` to review changes before running
+`just provision` (creates billable resources). If the cluster already exists and
+its VMs were only stopped, use `just vm-start` instead. Check `just nodes` and
+`just pods`; `just vm-stop` stops the VMs while retaining their disks. Static IPs
+and disks can still incur charges. Coordinate Terraform state with the team before
+provisioning; do not run concurrent applies.
+
 ```bash
 cd terraform && terraform apply -var="project_id=psia-g22-movieapp"
 cd ../ansible && ./generate-inventory.sh && ansible-playbook cluster.yml
@@ -281,6 +298,16 @@ KUBECONFIG=./kubeconfig kubectl get pods -l 'app in (prometheus,grafana)'
 KUBECONFIG=./kubeconfig kubectl port-forward service/prometheus 9090:9090 &
 KUBECONFIG=./kubeconfig kubectl port-forward service/grafana 3000:3000 &
 ```
+
+From the repository root, `just deploy` applies the manifests, waits for readiness
+and prints the public frontend URL automatically. `just provision` includes this
+step. Run `just urls` to display it again without redeploying. The frontend Service
+uses NodePort **31328**, and the URL uses the first worker's static public IP from
+Terraform outputs: `http://<worker-ip>:31328`. No manual Service patch or local
+port-forward is needed for cloud access. Grafana and Prometheus remain internal
+unless explicitly exposed. NodePort relies on the existing Terraform firewall rule.
+The IP stays the same across VM stop/start; recreating the infrastructure may
+allocate a different IP, which `just urls` reads automatically.
 
 Cluster provisioning installs the versioned metrics-server manifest. Deployment
 also applies it, waits up to five minutes per workload and CPU-metrics check,
@@ -335,6 +362,30 @@ Set these variables in **GitLab → Settings → CI/CD → Variables**:
 | `KUBE_CONTEXT` | Context name inside that kubeconfig. |
 | `KUBE_NAMESPACE` | Optional; defaults to `default`. |
 
+`just provision` now synchronizes `KUBECONFIG` and `KUBE_CONTEXT` automatically
+at the end of a successful installation. For a cluster already installed, run:
+
+```bash
+just ci-config
+```
+
+On the first run, create a GitLab personal/project access token with **api** scope
+and Maintainer access to this project (use an expiry after the demonstration).
+The script requests it with hidden input and saves it with mode 600 outside Git,
+at `~/.config/g22-gitlab-runner/gitlab-api-token`. This is different from the
+Docker Hub token and runner registration token. Alternatively supply `GITLAB_TOKEN`
+from your environment; environment tokens are not saved. A personal API token can
+access other projects your account manages, so prefer a project access token if
+available. Replace the saved token when it expires or is revoked.
+
+The script checks that the default branch is protected, then creates or updates
+only the two deployment variables at environment scope `*`: protected, expansion
+disabled, and `KUBECONFIG` of type File. Kubeconfig contents and API responses are
+never logged. It uploads the credentials already fetched by Ansible; it does not
+rotate credentials or trigger a pipeline. Treat that kubeconfig as administrator
+access. Credential revocation/rotation is a separate operation. No additional
+Python packages are required (standard library plus the existing `kubectl`).
+
 Deployment uses normal `kubectl set image`, waits for all four rollouts and
 checks backend readiness from the frontend Pod. Configuration/manifest changes
 require a separate IaC apply. Failed commands fail the pipeline; rollback is
@@ -365,12 +416,14 @@ The host socket is mounted into the runner manager so it can launch job containe
 The current application images target amd64; use an amd64 runner for the cloud
 cluster. An ARM runner would require cross-platform image builds separately.
 
-No credentials belong in the repository. The pipeline configuration must be
-committed/pushed before automatic execution can be verified. The earlier local
-runner and kind rehearsal are not proof that this registry-based pipeline ran.
+No credentials belong in the repository. Pipeline [#245480](https://gitlab.rnl.tecnico.ulisboa.pt/psia/groups26/g22/-/pipelines/245480)
+ran the tests, image builds/publication and security scans. Its deployment job
+succeeded on retry after the cluster credentials were configured; application
+login was then checked through the public frontend. The earlier local runner
+and kind rehearsal are separate from this cloud execution.
 The stable `gc292/recs-svc:1.4` image is copied from the previous publisher.
-Cloud deployment remains unverified until the pipeline has working Kubernetes
-credentials and completes a deployment.
+After recreating the cluster, run `just ci-config` (included in `just provision`)
+to refresh the pipeline credentials before deploying again.
 
 ## Persistent state across infrastructure shutdown
 

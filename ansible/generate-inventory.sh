@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")/../terraform"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+cd "$SCRIPT_DIR/../terraform"
 
 CONTROL_IP=$(terraform output -raw control_plane_ip)
 WORKER_IPS=$(terraform output -json worker_ips | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))')
 INFERENCE_IP=$(terraform output -raw inference_ip)
-
-cd - > /dev/null
 
 {
   echo "[control_plane]"
@@ -27,7 +26,7 @@ cd - > /dev/null
   echo "[k8s_cluster:children]"
   echo "control_plane"
   echo "workers"
-} > inventory.ini
+} > "$SCRIPT_DIR/inventory.ini"
 
-echo "Wrote inventory.ini:"
-cat inventory.ini
+echo "Wrote $SCRIPT_DIR/inventory.ini:"
+cat "$SCRIPT_DIR/inventory.ini"
