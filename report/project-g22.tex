@@ -97,7 +97,7 @@ communicating over plain HTTP within a private network:
   recommendations or stale ones (at most five per run, sequentially, since
   Ollama is CPU-only), and calls \textbf{inference-svc} to fill
   \textbf{recs-db}, so recommendations are waiting at login.
-\item \textbf{frontend} -- a React/Vite SPA served by nginx, which also reverse-proxies /api to users-svc and recs-svc (single origin, no CORS): registration/login, profile editing, browsing other users, and a recommendations view that handles cache, slow generation and errors.
+\item \textbf{frontend} -- a React/Vite SPA served by nginx, which also reverse-proxies \texttt{/api} to users-svc and recs-svc (single origin, no CORS): registration/login, profile editing, browsing other users, and a recommendations view that handles cache, slow generation and errors.
 \end{itemize}
 
 Each backend service exposes \texttt{/health/live} and
@@ -128,7 +128,10 @@ installation, \texttt{kubeadm init}/\texttt{join}, the Flannel CNI, and
 \texttt{local-path-provisioner} as the default \texttt{StorageClass},
 since a bare kubeadm cluster ships with none. The agent runs as
 a looping Compose service locally and as a Kubernetes \texttt{CronJob}
-(every five minutes, no overlapping runs) on both clusters. Terraform's state is
+(every five minutes, no overlapping runs) on both clusters. On the cloud
+cluster the frontend is exposed on a fixed \texttt{NodePort} (31328) at a
+worker's static IP, so it is reachable without a port-forward and keeps the
+same URL across VM stop/start. Terraform's state is
 git-tracked (no remote backend), with a pull-before/push-after discipline
 documented for the three-person team to avoid state corruption.
 
@@ -220,7 +223,9 @@ with \texttt{systemd enabled=true} (not merely started), so both start
 automatically on VM boot. Third, database and model data live on
 \texttt{local-path-provisioner} persistent volumes, which are host-path
 directories on each node's \emph{boot disk} -- stopping a VM, unlike
-destroying it, never touches the boot disk.
+destroying it, never touches the boot disk. Prometheus and Grafana also
+store their data in persistent volumes, so metrics history and dashboards
+survive the cycle as well.
 
 \subsection{Verification}
 
@@ -311,8 +316,8 @@ Three automated checks run on every commit:
   high or critical vulnerabilities in npm dependencies.
 \item \textbf{Container image scanning} -- Trivy scans each pushed image (OS
   packages and libraries) and blocks deployment on HIGH or CRITICAL
-  vulnerabilities that have an available fix; unfixed ones are reported but
-  not blocking, since no action could resolve them.
+  vulnerabilities that have an available fix; vulnerabilities without a fix
+  are excluded from the result, since no action could resolve them.
 \end{itemize}
 To pass these checks, the images were hardened: they use the current
 \texttt{node:24-alpine} base with \texttt{apk upgrade} applied, install
@@ -375,8 +380,9 @@ request-handling and connection-pool saturation rather than
 database-query cost. This motivates horizontal scaling of
 \texttt{recs-svc} (multiple replicas behind the Kubernetes Service) as
 the next lever for the system to sustain higher concurrent load with
-flat tail latency, though implementing and evaluating that scaling
-strategy was out of scope for the chosen advanced component.
+flat tail latency. \texttt{recs-svc} is configured with a CPU-based
+HorizontalPodAutoscaler (1--5 replicas at 50\% CPU) for this purpose;
+evaluating its effect under load is left as future work.
 
 The same test was repeated against the live cloud cluster, hitting
 \texttt{recs-svc} directly on its external \texttt{NodePort} from a
