@@ -51,6 +51,11 @@ cluster: wait-ssh
 
 deploy:
     cd ansible && ansible-playbook deploy-app.yml
+    @just urls
+
+# Sync generated Kubernetes credentials to protected GitLab CI file variables.
+ci-config:
+    python3 scripts/gitlab-kubeconfig.py
 
 nodes:
     cd ansible && KUBECONFIG=./kubeconfig kubectl get nodes
@@ -64,12 +69,12 @@ pods:
 status:
     KUBECONFIG={{kubeconfig}} kubectl get nodes,pods,svc -o wide
 
-# Print browser URLs for frontend / grafana / prometheus (needs `just expose` first).
+# Print the frontend public URL and any monitoring services explicitly exposed.
 urls:
-    @ip=$(cd terraform && terraform output -json worker_ips | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])'); \
+    @set -eo pipefail; ip=$(cd terraform && terraform output -json worker_ips | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])'); \
     for s in frontend grafana prometheus; do \
-      port=$(KUBECONFIG={{kubeconfig}} kubectl get svc $s -o jsonpath='{.spec.ports[0].nodePort}'); \
-      if [ -n "$port" ]; then echo "$s: http://$ip:$port"; else echo "$s: ClusterIP only (run: just expose)"; fi; \
+      port=$(KUBECONFIG="{{kubeconfig}}" kubectl get svc $s -o jsonpath='{.spec.ports[0].nodePort}'); \
+      if [ -n "$port" ]; then echo "$s: http://$ip:$port"; else echo "$s: internal only"; fi; \
     done
 
 # SECURITY: NodePort is reachable from the whole internet (firewall allows
@@ -95,7 +100,7 @@ vm-start:
 
 # --- Full pipeline: VMs -> cluster -> app, in one go ---
 
-provision: tf-apply cluster deploy
+provision: tf-apply cluster deploy ci-config
 
 # --- Demo load for Grafana/Prometheus (needs port-forwards 8081/8083 up) ---
 
