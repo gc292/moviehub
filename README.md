@@ -13,16 +13,15 @@ keeps its state across a full VM stop/start (the advanced feature).
 | Service | Purpose | Docker Hub image | Host port |
 |---|---|---|---|
 | users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.1` | 8081 |
-| recs-svc | Recommendations and SQL cache | `joaoconceicao/recs-svc:1.3` | 8083 |
+| recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.4` | 8083 |
 | recs-agent | Background agent that pre-generates recommendations | same image as recs-svc, runs `node src/agent.js` | none |
 | inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.1` | 8082 |
 | frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` | 8080 |
 
 See [frontend/README.md](frontend/README.md) for frontend development.
 
-Published application images target **Linux/amd64**. `recs-svc` is published under
-`joaoconceicao/` (tag `1.2` is the first to include the background agent; `1.3` raises the inference timeout to 60s); the other
-images are under `gc292/`. Each stateful backend has its
+Published application images target **Linux/amd64**. Application images are published under `gc292/`. The `recs-svc:1.4` image
+was copied from the latest published `joaoconceicao/recs-svc:1.4`. Each stateful backend has its
 own MariaDB 11 container/database. Ollama runs `llama3.2:3b`; `ollama-pull` downloads
 that model. Database data and the model live in named volumes, not application
 images. MariaDB and Ollama continue to use their upstream images.
@@ -294,6 +293,84 @@ use `IfNotPresent` to reuse images already available on the node.
 each time `cluster.yml` runs. Commit the updated `terraform.tfstate` /
 `terraform.tfstate.backup` right after `apply` or `destroy` — state is
 git-tracked, not a remote backend (see `terraform/README.md`).
+
+## CI/CD and DevSecOps
+
+The GitLab pipeline has four stages: tests, image builds, image security scans,
+and automatic deployment on the default branch. Each component has its own test
+job, triggered by changes to that component or the pipeline. Frontend checks cover
+lint, TypeScript, tests and production build. Backend checks validate JavaScript;
+recs-svc also runs its existing agent tests. All four run `npm audit` and Semgrep
+checks application source. Fixable HIGH/CRITICAL image vulnerabilities block
+deployment. Security reports are retained for one week.
+
+Images are built and published to Docker Hub with the commit SHA, then scanned
+by Trivy. All four images are built on every pipeline so the deployment always
+uses a complete matching version, including components whose code did not change.
+Publishing an image does not deploy it; deployment waits for security checks.
+One shared build definition avoids repeating Docker login/build/push four times.
+
+Prerequisites (configure once):
+
+- A GitLab Docker executor runner supporting privileged Docker-in-Docker services,
+  accepting untagged jobs, with internet access and network access to the target
+  Kubernetes API. This works on any suitably configured runner host; no local
+  kind cluster, host Docker socket, or workstation paths are required. The RNL
+  instance has no shared student runners, so register a project/group runner.
+- Four **public** Docker Hub repositories under one namespace: `frontend`,
+  `users-svc`, `recs-svc`, `inference-svc`. Public images let Kubernetes pull them
+  without additional registry secrets. Private repositories require an
+  `imagePullSecret` configured separately in the workloads.
+- The complete application already installed through the existing IaC/Kubernetes
+  workflow. CI updates application images and the agent CronJob; it does not
+  provision VMs or reinstall databases, monitoring, storage or the model.
+
+Set these variables in **GitLab → Settings → CI/CD → Variables**:
+
+| Variable | Configuration |
+|----------|---------------|
+| `DOCKERHUB_USERNAME` | Docker Hub account/namespace owning the four repositories. |
+| `DOCKERHUB_TOKEN` | Masked write access token for those repositories. Builds on non-default branches also need access; only run trusted group branches. |
+| `KUBECONFIG` | **File** variable containing deployment credentials; protect it and protect the default branch. Use an account limited to the application namespace. |
+| `KUBE_CONTEXT` | Context name inside that kubeconfig. |
+| `KUBE_NAMESPACE` | Optional; defaults to `default`. |
+
+Deployment uses normal `kubectl set image`, waits for all four rollouts and
+checks backend readiness from the frontend Pod. Configuration/manifest changes
+require a separate IaC apply. Failed commands fail the pipeline; rollback is
+manual. Runner hosts and cluster nodes must use an architecture supported by
+the built images (the current deployment uses amd64).
+
+To start a runner on a Linux/macOS PC (or Windows via WSL2) with Bash and Docker
+running Linux containers:
+
+```bash
+bash scripts/runner.sh
+```
+
+On a new PC, first create a project runner in **Settings → CI/CD → Runners →
+New project runner**, enable **Run untagged jobs**, and restrict it to this project.
+The script asks for its `glrt-` authentication token with hidden input. This is a
+GitLab runner token, not the Docker Hub token. On subsequent runs, it reuses the
+saved registration and starts the existing container. Each PC can have its own
+project runner; no pipeline changes are needed. Runner credentials stay outside
+Git at `~/.config/g22-gitlab-runner/`. Docker Hub/Kubernetes credentials remain
+GitLab CI variables. The target Kubernetes API must be reachable from the runner.
+
+Stop it with `docker stop g22-gitlab-runner`. It automatically restarts with Docker
+unless explicitly stopped. Only one job runs at a time. Docker-in-Docker needs
+privileged containers; jobs get an isolated network and neither a host Docker
+socket nor a host kubeconfig. Keep this runner restricted to trusted project code.
+The host socket is mounted into the runner manager so it can launch job containers.
+The current application images target amd64; use an amd64 runner for the cloud
+cluster. An ARM runner would require cross-platform image builds separately.
+
+No credentials belong in the repository. The pipeline configuration must be
+committed/pushed before automatic execution can be verified. The earlier local
+runner and kind rehearsal are not proof that this registry-based pipeline ran.
+The stable `gc292/recs-svc:1.4` image is copied from the previous publisher.
+Cloud deployment remains unverified until the pipeline has working Kubernetes
+credentials and completes a deployment.
 
 ## Persistent state across infrastructure shutdown
 
