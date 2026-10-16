@@ -15,7 +15,7 @@ React Hook Form + Zod · CSS Modules · Vitest + Testing Library
 - Error page, 404, page titles
 - Docker (multi-stage → nginx) and a `frontend` service in `docker-compose.yml`
 - Kubernetes: `k8s/frontend/` (Deployment, Service, nginx ConfigMap) — picked up by `deploy-app.yml`
-- GitLab CI job: lint, type-check, tests, build (only when `frontend/` changes)
+- GitLab CI: lint, type-check, tests, build and dependency audit when frontend or pipeline files change; see root README
 - Docs: `frontend/docs/` (brief, decisions, API contract, mockups)
 
 ## How to Run

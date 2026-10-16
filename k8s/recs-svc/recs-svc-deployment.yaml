@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: recs-svc
-          image: joaoconceicao/recs-svc:1.3
+          image: gc292/recs-svc:1.4
           imagePullPolicy: IfNotPresent
           resources:
             requests:

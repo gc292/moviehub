@@ -1,9 +1,25 @@
+# Tests and security checks run on pushes; the default branch deploys automatically.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+stages: [test, build, security, deploy]
+
+default:
+  interruptible: true
+
+variables:
+  IMAGE_PREFIX: docker.io/$DOCKERHUB_USERNAME
+  KUBE_NAMESPACE: default
+
 frontend:
   stage: test
-  image: node:20-alpine
+  image: node:24-alpine
   rules:
     - changes:
         - frontend/**/*
+        - .gitlab-ci.yml
   cache:
     key:
       files:
@@ -18,3 +34,162 @@ frontend:
     - npm run type-check
     - npx vitest run
     - npm run build
+    - npm audit --audit-level=high
+
+users-svc:
+  stage: test
+  image: node:24-alpine
+  rules:
+    - changes:
+        - services/users-svc/**/*
+        - .gitlab-ci.yml
+  cache:
+    key:
+      files:
+        - services/users-svc/package-lock.json
+    paths:
+      - services/users-svc/.npm/
+  before_script:
+    - cd services/users-svc
+    - npm ci --cache .npm --prefer-offline
+  script:
+    - find src -name '*.js' -print0 | xargs -0 -n 1 node --check
+    - npm audit --audit-level=high
+
+recs-svc:
+  stage: test
+  image: node:24-alpine
+  rules:
+    - changes:
+        - services/recs-svc/**/*
+        - .gitlab-ci.yml
+  cache:
+    key:
+      files:
+        - services/recs-svc/package-lock.json
+    paths:
+      - services/recs-svc/.npm/
+  before_script:
+    - cd services/recs-svc
+    - npm ci --cache .npm --prefer-offline
+  script:
+    - find src -name '*.js' -print0 | xargs -0 -n 1 node --check
+    - npm test
+    - npm audit --audit-level=high
+
+inference-svc:
+  stage: test
+  image: node:24-alpine
+  rules:
+    - changes:
+        - services/inference-svc/**/*
+        - .gitlab-ci.yml
+  cache:
+    key:
+      files:
+        - services/inference-svc/package-lock.json
+    paths:
+      - services/inference-svc/.npm/
+  before_script:
+    - cd services/inference-svc
+    - npm ci --cache .npm --prefer-offline
+  script:
+    - find src -name '*.js' -print0 | xargs -0 -n 1 node --check
+    - npm audit --audit-level=high
+
+sast:
+  stage: test
+  image:
+    name: semgrep/semgrep:1.181.0
+    entrypoint: [""]
+  script:
+    - semgrep scan --config p/javascript --config p/typescript --config p/nodejs --error --metrics=off --json --output sast.json services frontend/src
+  artifacts:
+    when: always
+    paths: [sast.json]
+    expire_in: 1 week
+
+# One shared definition keeps the four image builds identical.
+.build:
+  stage: build
+  image: docker:29.8.1-cli
+  services:
+    - name: docker:29.8.1-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+  script:
+    - docker build --pull -t "$IMAGE_PREFIX/$COMPONENT:$CI_COMMIT_SHA" "$BUILD_CONTEXT"
+    - docker push "$IMAGE_PREFIX/$COMPONENT:$CI_COMMIT_SHA"
+
+build-frontend:
+  extends: .build
+  variables:
+    COMPONENT: frontend
+    BUILD_CONTEXT: frontend
+
+build-users-svc:
+  extends: .build
+  variables:
+    COMPONENT: users-svc
+    BUILD_CONTEXT: services/users-svc
+
+build-recs-svc:
+  extends: .build
+  variables:
+    COMPONENT: recs-svc
+    BUILD_CONTEXT: services/recs-svc
+
+build-inference-svc:
+  extends: .build
+  variables:
+    COMPONENT: inference-svc
+    BUILD_CONTEXT: services/inference-svc
+
+container-scan:
+  stage: security
+  image:
+    name: aquasec/trivy:0.76.0
+    entrypoint: [""]
+  variables:
+    TRIVY_USERNAME: $DOCKERHUB_USERNAME
+    TRIVY_PASSWORD: $DOCKERHUB_TOKEN
+  parallel:
+    matrix:
+      - COMPONENT: [frontend, users-svc, recs-svc, inference-svc]
+  script:
+    - trivy image --image-src remote --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --format json --output "container-$COMPONENT.json" "$IMAGE_PREFIX/$COMPONENT:$CI_COMMIT_SHA"
+  artifacts:
+    when: always
+    paths: [container-*.json]
+    expire_in: 1 week
+
+deploy:
+  stage: deploy
+  image:
+    name: alpine/k8s:1.34.0
+    entrypoint: [""]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  interruptible: false
+  resource_group: moviehub-deployment
+  environment:
+    name: moviehub
+  before_script:
+    - kubectl config use-context "$KUBE_CONTEXT"
+  script:
+    - kubectl -n "$KUBE_NAMESPACE" set image deployment/frontend "frontend=$IMAGE_PREFIX/frontend:$CI_COMMIT_SHA"
+    - kubectl -n "$KUBE_NAMESPACE" set image deployment/users-svc "users-svc=$IMAGE_PREFIX/users-svc:$CI_COMMIT_SHA"
+    - kubectl -n "$KUBE_NAMESPACE" set image deployment/recs-svc "recs-svc=$IMAGE_PREFIX/recs-svc:$CI_COMMIT_SHA"
+    - kubectl -n "$KUBE_NAMESPACE" set image deployment/inference-svc "inference-svc=$IMAGE_PREFIX/inference-svc:$CI_COMMIT_SHA"
+    - kubectl -n "$KUBE_NAMESPACE" set image cronjob/recs-agent "recs-agent=$IMAGE_PREFIX/recs-svc:$CI_COMMIT_SHA"
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/frontend --timeout=180s
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/users-svc --timeout=180s
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/recs-svc --timeout=180s
+    - kubectl -n "$KUBE_NAMESPACE" rollout status deployment/inference-svc --timeout=180s
+    - kubectl -n "$KUBE_NAMESPACE" exec deployment/frontend -- wget -q -O /dev/null http://users-svc:8080/health/ready
+    - kubectl -n "$KUBE_NAMESPACE" exec deployment/frontend -- wget -q -O /dev/null http://recs-svc:8080/health/ready
+    - kubectl -n "$KUBE_NAMESPACE" exec deployment/frontend -- wget -q -O /dev/null http://inference-svc:8080/health/ready
