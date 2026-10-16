@@ -6,23 +6,37 @@ metadata:
 
 data:
   default.conf: |
+    upstream users_backend {
+        server users-svc:8080;
+        keepalive 16;
+        keepalive_requests 100;
+        keepalive_time 10s;
+    }
+    upstream recs_backend {
+        server recs-svc:8080;
+        keepalive 16;
+        keepalive_requests 100;
+        keepalive_time 10s;
+    }
     server {
         listen 80;
         root /usr/share/nginx/html;
         index index.html;
         absolute_redirect off;
-
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
         location / {
             try_files $uri $uri/ /index.html;
         }
         location /api/auth/ {
-            proxy_pass http://users-svc:8080/auth/;
+            proxy_pass http://users_backend/auth/;
         }
         location /api/profiles {
-            proxy_pass http://users-svc:8080/profiles;
+            proxy_pass http://users_backend/profiles;
         }
         location /api/recommendations {
-            proxy_pass http://recs-svc:8080/recommendations;
+            proxy_pass http://recs_backend/recommendations;
             proxy_read_timeout 90s;
         }
+
     }
