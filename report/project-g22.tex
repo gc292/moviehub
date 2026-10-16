@@ -16,7 +16,7 @@
 \title{Group 22 -- Movie Recommendation Hub}
 \titlerunning{Group 22 -- Movie Recommendation Hub}
 
-\author{Jo\~ao Concei\c{c}\~ao (IST109480) \and Guilherme Caria \and Sarthak Joshi}
+\author{Jo\~ao Concei\c{c}\~ao (IST109480) \and Guilherme Caria (IST121557) \and Sarthak Joshi (IST119818)}
 \authorrunning{Concei\c{c}\~ao et al.}
 \institute{Instituto Superior T\'ecnico, Universidade de Lisboa, Portugal}
 
@@ -33,7 +33,9 @@ Infrastructure-as-Code, and operations tooling (Prometheus/Grafana). As the
 advanced component, the group implemented and empirically verified
 \emph{persistent state across infrastructure shutdown}: the cloud cluster's
 VMs can be stopped and restarted without losing any database or model
-state. The report closes with a throughput/latency evaluation of the
+state. The group additionally implemented a CI/CD pipeline with automated security
+analysis (SAST, dependency and container image scanning) that tests,
+packages and deploys the application on every commit. The report closes with a throughput/latency evaluation of the
 recommendations read path under increasing client concurrency.
 
 \keywords{Microservices \and Kubernetes \and Infrastructure as Code \and Persistent storage \and LLM inference.}
@@ -45,8 +47,7 @@ recommendations read path under increasing client concurrency.
 
 We built a personalized movie recommendation system as the subject
 of the PSIA (Plataformas de Suporte a Inteligência Artificial) course
-project. The application lets a user register, describe their taste in a
-free-text profile, and request a batch of movie recommendations generated
+project. The application lets a user register, describe their taste in an interests list and a bio, and request a batch of movie recommendations generated
 by a locally-hosted LLM (Llama 3.2 3B, served via Ollama) based on that
 profile. Recommendations are cached per user so that repeat requests are
 served from the database rather than re-invoking the model.
@@ -61,11 +62,13 @@ advanced capability beyond the base requirements. The group chose
 stateful components (two MariaDB databases and the Ollama model volume)
 made this a natural and verifiable target: an operator should be able to
 stop every VM in the cloud cluster and later turn it back on without
-losing any application data.
+losing any application data. The group also built a GitLab CI/CD pipeline with integrated security
+checks, so that every commit is tested and scanned and every change merged to
+the default branch is deployed automatically.
 
 Section~\ref{sec:arch} covers the base system's architecture and
 deployment. Section~\ref{sec:advanced} covers the persistent-state advanced
-feature and how it was verified. Section~\ref{sec:eval} reports a
+feature and how it was verified. Section~\ref{sec:cicd} describes the CI/CD and DevSecOps pipeline. Section~\ref{sec:eval} reports a
 throughput/latency study of the recommendations read path as client
 concurrency increases.
 
@@ -94,10 +97,7 @@ communicating over plain HTTP within a private network:
   recommendations or stale ones (at most five per run, sequentially, since
   Ollama is CPU-only), and calls \textbf{inference-svc} to fill
   \textbf{recs-db}, so recommendations are waiting at login.
-\item \textbf{frontend} -- a static single-page application (React/Vite,
-  served via nginx) that exercises the above APIs: registration/login,
-  a profile editor, and a recommendations view with cache-aware loading
-  states.
+\item \textbf{frontend} -- a React/Vite SPA served by nginx, which also reverse-proxies \texttt{/api} to users-svc and recs-svc (single origin, no CORS): registration/login, profile editing, browsing other users, and a recommendations view that handles cache, slow generation and errors.
 \end{itemize}
 
 Each backend service exposes \texttt{/health/live} and
@@ -128,7 +128,10 @@ installation, \texttt{kubeadm init}/\texttt{join}, the Flannel CNI, and
 \texttt{local-path-provisioner} as the default \texttt{StorageClass},
 since a bare kubeadm cluster ships with none. The agent runs as
 a looping Compose service locally and as a Kubernetes \texttt{CronJob}
-(every five minutes, no overlapping runs) on both clusters. Terraform's state is
+(every five minutes, no overlapping runs) on both clusters. On the cloud
+cluster the frontend is exposed on a fixed \texttt{NodePort} (31328) at a
+worker's static IP, so it is reachable without a port-forward and keeps the
+same URL across VM stop/start. Terraform's state is
 git-tracked (no remote backend), with a pull-before/push-after discipline
 documented for the three-person team to avoid state corruption.
 
@@ -220,7 +223,9 @@ with \texttt{systemd enabled=true} (not merely started), so both start
 automatically on VM boot. Third, database and model data live on
 \texttt{local-path-provisioner} persistent volumes, which are host-path
 directories on each node's \emph{boot disk} -- stopping a VM, unlike
-destroying it, never touches the boot disk.
+destroying it, never touches the boot disk. Prometheus and Grafana also
+store their data in persistent volumes, so metrics history and dashboards
+survive the cycle as well.
 
 \subsection{Verification}
 
@@ -244,6 +249,93 @@ generation timestamp, confirming no regeneration occurred); and
 original pull job still marked \texttt{Completed} and never re-triggered.
 The infrastructure was torn down with \texttt{terraform destroy}
 immediately after verification to stop cloud billing.
+
+\section{CI/CD and DevSecOps Pipeline}
+\label{sec:cicd}
+
+In addition to persistent state, the group implemented a GitLab CI pipeline
+that automatically tests, packages, scans and deploys the application
+(Figure~\ref{fig:pipeline}). Because the RNL GitLab instance offers no shared
+runners for students, the pipeline runs on a project runner hosted by a group
+member (Docker executor with privileged Docker-in-Docker), started with
+\texttt{scripts/runner.sh}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw, rounded corners, align=center, minimum height=1.0cm,
+                minimum width=2.6cm, font=\scriptsize, fill=blue!8},
+  >={Stealth[length=2mm]}
+]
+  \node[stage] (test) {\textbf{test}\\lint, types, tests\\\texttt{npm audit}, Semgrep};
+  \node[stage, right=0.5cm of test] (build) {\textbf{build}\\4 images\\tag = commit SHA};
+  \node[stage, right=0.5cm of build, fill=orange!12] (sec) {\textbf{security}\\Trivy scan\\HIGH/CRITICAL};
+  \node[stage, right=0.5cm of sec, fill=green!10] (deploy) {\textbf{deploy}\\(\texttt{master} only)\\\texttt{kubectl set image}};
+  \draw[->] (test) -- (build);
+  \draw[->] (build) -- (sec);
+  \draw[->] (sec) -- (deploy);
+\end{tikzpicture}
+\caption{Pipeline stages. A failing stage stops all later stages, so vulnerable
+or broken code never reaches the cluster.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Stages}
+
+\textbf{Test.} Each component has its own job, triggered only when that
+component (or the pipeline definition) changes. The frontend job runs ESLint,
+the TypeScript compiler, its Vitest suite and a production build; the backend
+jobs validate every source file with \texttt{node --check}, and
+\texttt{recs-svc} additionally runs its agent unit tests.
+
+\textbf{Build.} All four images (\texttt{frontend}, \texttt{users-svc},
+\texttt{recs-svc}, \texttt{inference-svc}) are built and pushed to Docker Hub
+on every pipeline, tagged with the full commit SHA. Tagging by commit makes
+every deployment traceable to exact source code and allows rollback by
+redeploying an earlier tag; building all four keeps a deployment's images at
+one consistent version.
+
+\textbf{Deploy.} On the default branch only, the pipeline points each
+Deployment (and the \texttt{recs-agent} CronJob) at the new images with
+\texttt{kubectl set image}, waits for every rollout to become healthy, and
+finally checks each backend's \texttt{/health/ready} from inside the cluster.
+A GitLab \texttt{resource\_group} prevents two deployments from running
+concurrently. The deployment credentials (\texttt{KUBECONFIG},
+\texttt{KUBE\_CONTEXT}) are stored as protected CI variables and are synchronised
+automatically after provisioning (\texttt{just ci-config}).
+
+\subsection{Security analysis}
+
+Three automated checks run on every commit:
+\begin{itemize}
+\item \textbf{Static Application Security Testing (SAST)} -- Semgrep scans the
+  backend and frontend source with its JavaScript, TypeScript and Node.js
+  rule sets and fails the pipeline on any finding.
+\item \textbf{Dependency vulnerability checks} -- \texttt{npm audit
+  --audit-level=high} runs in each component's test job and fails on known
+  high or critical vulnerabilities in npm dependencies.
+\item \textbf{Container image scanning} -- Trivy scans each pushed image (OS
+  packages and libraries) and blocks deployment on HIGH or CRITICAL
+  vulnerabilities that have an available fix; vulnerabilities without a fix
+  are excluded from the result, since no action could resolve them.
+\end{itemize}
+To pass these checks, the images were hardened: they use the current
+\texttt{node:24-alpine} base with \texttt{apk upgrade} applied, install
+dependencies reproducibly with \texttt{npm ci}, and remove \texttt{npm} and
+\texttt{yarn} from the runtime image, reducing its attack surface. Reports
+from SAST and image scanning are kept as pipeline artifacts for one week.
+
+\subsection{Design choice: push-based deployment}
+
+The specification suggests ArgoCD as an example. We chose push-based
+deployment, where CI applies the new image versions directly, because it
+required no additional component in the cluster and satisfies the goal of
+testing, packaging and deploying on every commit. Its trade-off is that the
+image tags in the Git manifests are not updated, so Git does not describe the
+exact running version. A pull-based GitOps approach (ArgoCD, with CI
+committing the new tags) would make Git the single source of truth and
+correct manual drift, and is the natural next step.
+
 
 \section{Evaluation}
 \label{sec:eval}
@@ -288,8 +380,9 @@ request-handling and connection-pool saturation rather than
 database-query cost. This motivates horizontal scaling of
 \texttt{recs-svc} (multiple replicas behind the Kubernetes Service) as
 the next lever for the system to sustain higher concurrent load with
-flat tail latency, though implementing and evaluating that scaling
-strategy was out of scope for the chosen advanced component.
+flat tail latency. \texttt{recs-svc} is configured with a CPU-based
+HorizontalPodAutoscaler (1--5 replicas at 50\% CPU) for this purpose;
+evaluating its effect under load is left as future work.
 
 The same test was repeated against the live cloud cluster, hitting
 \texttt{recs-svc} directly on its external \texttt{NodePort} from a
@@ -339,7 +432,9 @@ The group delivered the full base solution (application, Docker Compose,
 self-hosted Kubernetes via Infrastructure-as-Code, and Prometheus/Grafana
 observability) and the persistent-state advanced component, with the
 latter verified against a real stop/start cycle on live cloud
-infrastructure rather than asserted from configuration alone. The
+infrastructure rather than asserted from configuration alone. A GitLab CI/CD pipeline complements this: every commit is tested and checked
+with SAST, dependency and container image scans, and every change to the
+default branch is built, deployed and health-checked automatically. The
 evaluation shows two distinct regimes for the same read path: close to
 2,000 requests/second with sub-60ms tail latency at 100 concurrent
 clients when network latency is negligible, identifying service-level
