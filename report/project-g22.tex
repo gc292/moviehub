@@ -33,7 +33,9 @@ Infrastructure-as-Code, and operations tooling (Prometheus/Grafana). As the
 advanced component, the group implemented and empirically verified
 \emph{persistent state across infrastructure shutdown}: the cloud cluster's
 VMs can be stopped and restarted without losing any database or model
-state. The report closes with a throughput/latency evaluation of the
+state. The group additionally implemented a CI/CD pipeline with automated security
+analysis (SAST, dependency and container image scanning) that tests,
+packages and deploys the application on every commit. The report closes with a throughput/latency evaluation of the
 recommendations read path under increasing client concurrency.
 
 \keywords{Microservices \and Kubernetes \and Infrastructure as Code \and Persistent storage \and LLM inference.}
@@ -61,11 +63,13 @@ advanced capability beyond the base requirements. The group chose
 stateful components (two MariaDB databases and the Ollama model volume)
 made this a natural and verifiable target: an operator should be able to
 stop every VM in the cloud cluster and later turn it back on without
-losing any application data.
+losing any application data. The group also built a GitLab CI/CD pipeline with integrated security
+checks, so that every commit is tested and scanned and every change merged to
+the default branch is deployed automatically.
 
 Section~\ref{sec:arch} covers the base system's architecture and
 deployment. Section~\ref{sec:advanced} covers the persistent-state advanced
-feature and how it was verified. Section~\ref{sec:eval} reports a
+feature and how it was verified. Section~\ref{sec:cicd} describes the CI/CD and DevSecOps pipeline. Section~\ref{sec:eval} reports a
 throughput/latency study of the recommendations read path as client
 concurrency increases.
 
@@ -245,6 +249,93 @@ original pull job still marked \texttt{Completed} and never re-triggered.
 The infrastructure was torn down with \texttt{terraform destroy}
 immediately after verification to stop cloud billing.
 
+\section{CI/CD and DevSecOps Pipeline}
+\label{sec:cicd}
+
+In addition to persistent state, the group implemented a GitLab CI pipeline
+that automatically tests, packages, scans and deploys the application
+(Figure~\ref{fig:pipeline}). Because the RNL GitLab instance offers no shared
+runners for students, the pipeline runs on a project runner hosted by a group
+member (Docker executor with privileged Docker-in-Docker), started with
+\texttt{scripts/runner.sh}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw, rounded corners, align=center, minimum height=1.0cm,
+                minimum width=2.6cm, font=\scriptsize, fill=blue!8},
+  >={Stealth[length=2mm]}
+]
+  \node[stage] (test) {\textbf{test}\\lint, types, tests\\\texttt{npm audit}, Semgrep};
+  \node[stage, right=0.5cm of test] (build) {\textbf{build}\\4 images\\tag = commit SHA};
+  \node[stage, right=0.5cm of build, fill=orange!12] (sec) {\textbf{security}\\Trivy scan\\HIGH/CRITICAL};
+  \node[stage, right=0.5cm of sec, fill=green!10] (deploy) {\textbf{deploy}\\(\texttt{master} only)\\\texttt{kubectl set image}};
+  \draw[->] (test) -- (build);
+  \draw[->] (build) -- (sec);
+  \draw[->] (sec) -- (deploy);
+\end{tikzpicture}
+\caption{Pipeline stages. A failing stage stops all later stages, so vulnerable
+or broken code never reaches the cluster.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Stages}
+
+\textbf{Test.} Each component has its own job, triggered only when that
+component (or the pipeline definition) changes. The frontend job runs ESLint,
+the TypeScript compiler, its Vitest suite and a production build; the backend
+jobs validate every source file with \texttt{node --check}, and
+\texttt{recs-svc} additionally runs its agent unit tests.
+
+\textbf{Build.} All four images (\texttt{frontend}, \texttt{users-svc},
+\texttt{recs-svc}, \texttt{inference-svc}) are built and pushed to Docker Hub
+on every pipeline, tagged with the full commit SHA. Tagging by commit makes
+every deployment traceable to exact source code and allows rollback by
+redeploying an earlier tag; building all four keeps a deployment's images at
+one consistent version.
+
+\textbf{Deploy.} On the default branch only, the pipeline points each
+Deployment (and the \texttt{recs-agent} CronJob) at the new images with
+\texttt{kubectl set image}, waits for every rollout to become healthy, and
+finally checks each backend's \texttt{/health/ready} from inside the cluster.
+A GitLab \texttt{resource\_group} prevents two deployments from running
+concurrently. The deployment credentials (\texttt{KUBECONFIG},
+\texttt{KUBE\_CONTEXT}) are stored as protected CI variables and are synchronised
+automatically after provisioning (\texttt{just ci-config}).
+
+\subsection{Security analysis}
+
+Three automated checks run on every commit:
+\begin{itemize}
+\item \textbf{Static Application Security Testing (SAST)} -- Semgrep scans the
+  backend and frontend source with its JavaScript, TypeScript and Node.js
+  rule sets and fails the pipeline on any finding.
+\item \textbf{Dependency vulnerability checks} -- \texttt{npm audit
+  --audit-level=high} runs in each component's test job and fails on known
+  high or critical vulnerabilities in npm dependencies.
+\item \textbf{Container image scanning} -- Trivy scans each pushed image (OS
+  packages and libraries) and blocks deployment on HIGH or CRITICAL
+  vulnerabilities that have an available fix; unfixed ones are reported but
+  not blocking, since no action could resolve them.
+\end{itemize}
+To pass these checks, the images were hardened: they use the current
+\texttt{node:24-alpine} base with \texttt{apk upgrade} applied, install
+dependencies reproducibly with \texttt{npm ci}, and remove \texttt{npm} and
+\texttt{yarn} from the runtime image, reducing its attack surface. Reports
+from SAST and image scanning are kept as pipeline artifacts for one week.
+
+\subsection{Design choice: push-based deployment}
+
+The specification suggests ArgoCD as an example. We chose push-based
+deployment, where CI applies the new image versions directly, because it
+required no additional component in the cluster and satisfies the goal of
+testing, packaging and deploying on every commit. Its trade-off is that the
+image tags in the Git manifests are not updated, so Git does not describe the
+exact running version. A pull-based GitOps approach (ArgoCD, with CI
+committing the new tags) would make Git the single source of truth and
+correct manual drift, and is the natural next step.
+
+
 \section{Evaluation}
 \label{sec:eval}
 
@@ -339,7 +430,9 @@ The group delivered the full base solution (application, Docker Compose,
 self-hosted Kubernetes via Infrastructure-as-Code, and Prometheus/Grafana
 observability) and the persistent-state advanced component, with the
 latter verified against a real stop/start cycle on live cloud
-infrastructure rather than asserted from configuration alone. The
+infrastructure rather than asserted from configuration alone. A GitLab CI/CD pipeline complements this: every commit is tested and checked
+with SAST, dependency and container image scans, and every change to the
+default branch is built, deployed and health-checked automatically. The
 evaluation shows two distinct regimes for the same read path: close to
 2,000 requests/second with sub-60ms tail latency at 100 concurrent
 clients when network latency is negligible, identifying service-level
