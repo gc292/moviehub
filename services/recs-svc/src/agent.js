@@ -88,6 +88,7 @@ async function runOnce() {
     }
   }
   log(`run done: ok=${ok} failed=${failed}`);
+  if (failed > 0) process.exitCode = 1; // surface partial failure in the Job status
 }
 
 async function main() {

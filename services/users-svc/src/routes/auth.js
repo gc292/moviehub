@@ -2,10 +2,11 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const pool = require('../db/pool');
+const { asyncRoute } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.post('/register', async (req, res) => {
+router.post('/register', asyncRoute(async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'email and password required' });
@@ -24,9 +25,9 @@ router.post('/register', async (req, res) => {
   await pool.query('INSERT INTO profiles (user_id) VALUES (?)', [result.insertId]);
 
   res.status(201).json({ id: result.insertId, email });
-});
+}));
 
-router.post('/login', async (req, res) => {
+router.post('/login', asyncRoute(async (req, res) => {
   const { email, password } = req.body;
   const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
   const user = rows[0];
@@ -38,6 +39,6 @@ router.post('/login', async (req, res) => {
     expiresIn: '2h',
   });
   res.json({ token });
-});
+}));
 
 module.exports = router;

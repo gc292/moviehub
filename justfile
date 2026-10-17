@@ -80,13 +80,15 @@ urls:
 # SECURITY: NodePort is reachable from the whole internet (firewall allows
 # 30000-32767 from 0.0.0.0/0), and grafana uses default credentials.
 
-# Publish frontend/grafana/prometheus on NodePort (internet-open, see note).
+# Publish grafana/prometheus on NodePort (internet-open, see note). The frontend is already
+# a NodePort from its manifest (k8s/frontend/frontend-service.yaml) and is left alone.
 expose:
-    for s in frontend grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"NodePort"}}'; done
+    for s in grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"NodePort"}}'; done
 
-# Put frontend/grafana/prometheus back to ClusterIP (internal only).
+# Put grafana/prometheus back to ClusterIP (internal only). Never touches the frontend:
+# its public NodePort is part of the deployment, not a temporary exposure.
 unexpose:
-    for s in frontend grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"ClusterIP"}}'; done
+    for s in grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"ClusterIP"}}'; done
 
 # --- Persistent-state demo: stop/start the VMs (NOT destroy; disks survive) ---
 
@@ -108,7 +110,7 @@ provision: tf-apply cluster deploy ci-config
 bench duration="120":
     DURATION={{duration}} node scripts/bench.mjs
 
-# Cloud benchmark: exposes frontend/grafana/prometheus on NodePort, runs the load through
+# Cloud benchmark: exposes grafana/prometheus on NodePort, runs the load through
 # the frontend (kube-proxy balances across replicas), prints the Prometheus summary, then
 # closes the NodePorts again. Pass keep=yes to leave them open (e.g. to show Grafana live).
 bench-cloud duration="180" concurrency="60" keep="no":

@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { CachedRecommendation, Recommendation } from '../../api/types';
 import styles from './RecommendationsPage.module.css';
 
 type Row = Recommendation & Partial<Pick<CachedRecommendation, 'generated_at'>>;
 type GenerateMoreProps = {
-  onGenerate: () => void;
+  onGenerate: (query?: string) => void;
   isGenerating: boolean;
   failed: boolean;
 };
@@ -70,18 +71,39 @@ export const RecommendationsTable = ({ items }: { items: Row[] }) => (
 );
 
 // state B - generate more recommendations
-export const GenerateMore = ({ onGenerate, isGenerating, failed }: GenerateMoreProps) => (
-  <div className={styles.generate}>
-    <p className={styles.muted}>Would like to generate fresh batch? Click below.</p>
-    <button type="button" onClick={onGenerate} disabled={isGenerating}>
-      {isGenerating ? 'Generating…' : 'Generate!'}
-    </button>
-    {failed && (
-      <p role="alert" className={styles.alert}>
-        Couldn't get new movies. Try again.
-      </p>
-    )}
-  </div>
-);
+export const GenerateMore = ({ onGenerate, isGenerating, failed }: GenerateMoreProps) => {
+  const [query, setQuery] = useState('');
+  return (
+    <form
+      className={styles.generate}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onGenerate(query.trim() || undefined);
+      }}
+    >
+      <label className={styles.muted} htmlFor="movie-query">
+        Want something different? Tell us what you're in the mood for (or leave empty for a fresh
+        batch).
+      </label>
+      <input
+        id="movie-query"
+        type="text"
+        value={query}
+        maxLength={300}
+        placeholder="e.g. a lighter comedy, a 90s thriller"
+        onChange={(e) => setQuery(e.target.value)}
+        disabled={isGenerating}
+      />
+      <button type="submit" disabled={isGenerating}>
+        {isGenerating ? 'Generating…' : 'Generate!'}
+      </button>
+      {failed && (
+        <p role="alert" className={styles.alert}>
+          Couldn't get new movies. Try again.
+        </p>
+      )}
+    </form>
+  );
+};
 
 // state D - load Error (extracted into shared component) - frontend/src/componenents/LoadError.tsx

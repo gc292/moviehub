@@ -37,7 +37,7 @@ const RecommendationsPage = () => {
       <>
         <RecommendationsTable items={recsQuery.data.recommendations} />
         <GenerateMore
-          onGenerate={() => refresh.mutate()}
+          onGenerate={(query) => refresh.mutate(query)}
           isGenerating={refresh.isPending}
           failed={refresh.isError}
         />

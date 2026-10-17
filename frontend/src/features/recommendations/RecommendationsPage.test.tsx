@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import RecommendationsPage from './RecommendationsPage';
@@ -66,4 +66,40 @@ describe('RecommendationsPage', () => {
       expect(requestedUrls()).not.toContain('/api/recommendations/me');
     },
   );
+
+  it.each([
+    ['sends the typed query', '  a 90s thriller ', '{"query":"a 90s thriller"}'],
+    ['sends no body when the box is empty', '', undefined],
+  ])('%s with the refresh request', async (_, typed, expectedBody) => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/profiles/me') {
+        return jsonResponse({
+          id: 1,
+          email: 'a@test.com',
+          display_name: null,
+          interests: [],
+          bio: 'I like films',
+        });
+      }
+      return jsonResponse({
+        recommendations: [{ title: 'Heat', reason: 'r', generated_at: '2026-01-01' }],
+        cached: true,
+      });
+    });
+
+    renderPage();
+    const box = await screen.findByLabelText(/in the mood for/i);
+    fireEvent.change(box, { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: /generate/i }));
+
+    const refreshCall = await vi.waitFor(() => {
+      const call = fetchMock.mock.calls.find(
+        ([url]) => String(url) === '/api/recommendations/refresh',
+      );
+      expect(call).toBeTruthy();
+      return call!;
+    });
+    expect(refreshCall[1].method).toBe('POST');
+    expect(refreshCall[1].body).toBe(expectedBody);
+  });
 });

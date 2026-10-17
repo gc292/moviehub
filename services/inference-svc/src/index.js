@@ -12,6 +12,7 @@ app.get('/metrics', async (req, res) => {
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://ollama:11434';
 const MODEL = process.env.OLLAMA_MODEL || 'llama3.2:3b';
+const OLLAMA_TIMEOUT_MS = Number(process.env.OLLAMA_TIMEOUT_MS) || 55000; // just under recs-svc's 60s client timeout
 
 app.get('/health/live', (req, res) => res.sendStatus(200));
 
@@ -24,22 +25,38 @@ app.get('/health/ready', async (req, res) => {
   }
 });
 
-function buildPrompt({ interests = [], bio = '', exclude = [] }) {
+function buildPrompt({ interests = [], bio = '', exclude = [], query = '' }) {
+  const profile = `Interests: ${interests.join(', ') || 'none specified'}.\nBio: ${bio || 'none'}.`;
+  const avoid = exclude.length ? `Do not recommend these movies again: ${exclude.join(', ')}.` : '';
+  const format = `Reply with ONLY a JSON array, no other text, no markdown fences, in this exact shape:
+[{"title": "Movie Title", "reason": "short reason tied to the request"}]`;
+
+  // an explicit request must win: llama3.2:3b keeps echoing the bio even when told to prioritise
+  // the request (seen on the cluster), so the profile is left out of the prompt entirely
+  if (query) {
+    return `You are a movie recommendation engine.
+Recommend 5 movies for this request: ${JSON.stringify(query)}. Every movie must clearly fit it.
+${avoid}
+
+${format}`;
+  }
+
   return `You are a movie recommendation engine. Recommend 5 movies for a user with these interests: ${interests.join(', ') || 'none specified'}.
 Bio: ${bio || 'none'}.
-${exclude.length ? `Do not recommend these movies again: ${exclude.join(', ')}.` : ''}
+${avoid}
 
-Reply with ONLY a JSON array, no other text, no markdown fences, in this exact shape:
-[{"title": "Movie Title", "reason": "short reason tied to the user's interests"}]`;
+${format}`;
 }
 
 function parseModelOutput(raw) {
   const cleaned = raw.trim().replace(/^```json?/i, '').replace(/```$/, '').trim();
   const parsed = JSON.parse(cleaned);
   if (!Array.isArray(parsed)) throw new Error('not an array');
-  return parsed
+  const recs = parsed
     .filter((r) => r && typeof r.title === 'string')
     .map((r) => ({ title: r.title, reason: r.reason || '' }));
+  if (recs.length === 0) throw new Error('no valid recommendations');
+  return recs;
 }
 
 app.post('/infer', async (req, res) => {
@@ -54,6 +71,7 @@ app.post('/infer', async (req, res) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: MODEL, prompt, stream: false }),
+      signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS), // aborts the Ollama request too, so it stops generating
     });
 
     if (!r.ok) {

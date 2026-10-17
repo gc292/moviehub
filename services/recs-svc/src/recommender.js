@@ -2,7 +2,7 @@ const pool = require('./db/pool');
 
 const INFERENCE_SVC_URL = process.env.INFERENCE_SVC_URL || 'http://inference-svc:8080';
 
-async function generateRecommendations(profile, exclude) {
+async function generateRecommendations(profile, exclude, query = '') {
   const r = await fetch(`${INFERENCE_SVC_URL}/infer`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -10,6 +10,7 @@ async function generateRecommendations(profile, exclude) {
       interests: profile.interests || [],
       bio: profile.bio || '',
       exclude,
+      ...(query && { query }),
     }),
     signal: AbortSignal.timeout(60000),
   });
