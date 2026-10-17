@@ -22,7 +22,9 @@ else
   if ! docker run --rm -v "$runner_config:/etc/gitlab-runner" \
     --entrypoint sh "$runner_image" -c 'test -s /etc/gitlab-runner/config.toml'; then
     echo 'GitLab: Settings > CI/CD > Runners > New project runner.'
-    echo 'Enable "Run untagged jobs", restrict it to this project and copy its glrt- token.'
+    echo 'Enable "Run untagged jobs" and restrict it to this project.'
+    echo 'Add tag amd64 on an amd64 build host; add g22-local if it can reach the deployment cluster.'
+    echo 'Copy its glrt- token.'
     read -r -s -p 'Runner authentication token (not Docker Hub): ' runner_token
     printf '\n'
     if [[ "$runner_token" != glrt-* ]]; then

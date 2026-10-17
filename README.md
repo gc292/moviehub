@@ -401,6 +401,11 @@ bash scripts/runner.sh
 
 On a new PC, first create a project runner in **Settings → CI/CD → Runners →
 New project runner**, enable **Run untagged jobs**, and restrict it to this project.
+Tag an amd64 build runner **amd64**, and tag the runner with deployment access
+**g22-local**. Build jobs explicitly target `linux/amd64`, matching the GCP VMs;
+an ARM runner can execute untagged tests/scans but will not build incompatible
+images. The deployment tag selects the runner with access to the configured
+cluster, whether that target is local or cloud.
 The script asks for its `glrt-` authentication token with hidden input. This is a
 GitLab runner token, not the Docker Hub token. On subsequent runs, it reuses the
 saved registration and starts the existing container. Each PC can have its own
