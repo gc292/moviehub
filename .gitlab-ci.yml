@@ -1,4 +1,5 @@
 # Tests and security checks run on pushes; the default branch deploys automatically.
+# Editing this file also triggers every component validation job.
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
