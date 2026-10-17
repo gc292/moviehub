@@ -18,7 +18,7 @@ services:
       retries: 10
 
   users-svc:
-    image: gc292/users-svc:1.1
+    image: joaoconceicao/users-svc:1.2
     build: .
     environment:
       DB_HOST: users-db

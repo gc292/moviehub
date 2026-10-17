@@ -27,5 +27,10 @@ app.get('/health/ready', async (req, res) => {
 app.use('/auth', authRoutes);
 app.use('/profiles', profileRoutes);
 
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'internal error' });
+});
+
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => console.log(`users-svc listening on ${PORT}`));

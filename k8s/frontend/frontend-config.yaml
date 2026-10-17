@@ -11,12 +11,14 @@ data:
         keepalive 16;
         keepalive_requests 100;
         keepalive_time 10s;
+        keepalive_timeout 4s; # below node's 5s keepAliveTimeout, avoids reusing a connection node just closed
     }
     upstream recs_backend {
         server recs-svc:8080;
         keepalive 16;
         keepalive_requests 100;
         keepalive_time 10s;
+        keepalive_timeout 4s; # below node's 5s keepAliveTimeout, avoids reusing a connection node just closed
     }
     server {
         listen 80;

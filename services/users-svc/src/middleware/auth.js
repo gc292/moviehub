@@ -13,4 +13,7 @@ function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { requireAuth };
+// Express 4 drops async rejections (process crash on unhandledRejection); forward them to the error handler
+const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+module.exports = { requireAuth, asyncRoute };

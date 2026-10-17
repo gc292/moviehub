@@ -6,9 +6,10 @@ export const useUpdateProfile = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateMyProfile,
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.myProfile,
-      }),
+    onSuccess: async () => {
+      // backend drops the cached recs on PUT /me; refetch regenerates them
+      await queryClient.invalidateQueries({ queryKey: queryKeys.myProfile });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.myRecommendations });
+    },
   });
 };

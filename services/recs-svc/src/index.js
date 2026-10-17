@@ -25,5 +25,10 @@ app.get('/health/ready', async (req, res) => {
 
 app.use('/recommendations', recommendationRoutes);
 
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'internal error' });
+});
+
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => console.log(`recs-svc listening on ${PORT}`));

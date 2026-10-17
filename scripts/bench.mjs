@@ -10,7 +10,6 @@ const CONCURRENCY = Number(process.env.CONCURRENCY ?? 20);
 const N_USERS = Number(process.env.USERS ?? 3);
 const PROM_URL = process.env.PROM_URL;
 const GRAFANA_URL = process.env.GRAFANA_URL;
-const t0 = Date.now();
 
 const stats = {}; // name -> { ms: [], ok, fail }
 async function call(name, url, opts = {}, timeoutMs = 30000) {
@@ -53,6 +52,9 @@ for (const u of users)
     if (res?.ok) break;
   }
 
+// one forced regeneration so the Ollama latency histogram gets a sample; done before loadStart so it stays out of the measured window
+await call('POST /recommendations/refresh (LLM)', `${RECS_URL}/recommendations/refresh`, json(users[0].token, 'POST'), 120000);
+
 // mixed workload: weights sum to 100
 const mix = [
   [45, 'GET /profiles/me', (u) => call('GET /profiles/me', `${USERS_URL}/profiles/me`, json(u.token))],
@@ -63,25 +65,26 @@ const mix = [
 const pick = () => { let r = Math.random() * 100; for (const m of mix) if ((r -= m[0]) < 0) return m[2]; return mix[0][2]; };
 
 console.log(`load: ${CONCURRENCY} workers for ${DURATION / 1000}s. Watch Grafana now.`);
-const end = Date.now() + DURATION;
+const loadStart = Date.now(); // measurement window starts here, not at script start
+const end = loadStart + DURATION;
 await Promise.all(Array.from({ length: CONCURRENCY }, async (_, w) => {
   const u = users[w % users.length];
   while (Date.now() < end) await pick()(u);
 }));
 
-// one forced regeneration so the Ollama latency histogram gets a sample
-await call('POST /recommendations/refresh (LLM)', `${RECS_URL}/recommendations/refresh`, json(users[0].token, 'POST'), 120000);
-
 const q = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(0) : '-');
 console.log('\nendpoint'.padEnd(40), 'ok'.padStart(7), 'fail'.padStart(6), 'p50ms'.padStart(7), 'p95ms'.padStart(7));
-for (const [name, s] of Object.entries(stats))
-  console.log(name.padEnd(39), String(s.ok).padStart(7), String(s.fail).padStart(6), q(s.ms, 0.5).padStart(7), q(s.ms, 0.95).padStart(7));
+const isPrep = (name) => /^(setup|warmup|POST \/recommendations\/refresh)/.test(name);
+const row = ([name, s]) => console.log(name.padEnd(39), String(s.ok).padStart(7), String(s.fail).padStart(6), q(s.ms, 0.5).padStart(7), q(s.ms, 0.95).padStart(7));
+Object.entries(stats).filter(([n]) => !isPrep(n)).forEach(row);
+console.log('\npreparation (not part of the measured load):');
+Object.entries(stats).filter(([n]) => isPrep(n)).forEach(row);
 
 // monitoring summary: what Prometheus recorded during this run (read-only queries)
 if (PROM_URL) {
   console.log('\nwaiting 20s for the last Prometheus scrape...');
   await new Promise((r) => setTimeout(r, 20000));
-  const win = `${Math.ceil((Date.now() - t0) / 1000)}s`;
+  const win = `${Math.ceil((Date.now() - loadStart) / 1000)}s`;
   const prom = async (query) => {
     try {
       const res = await fetch(`${PROM_URL}/api/v1/query?query=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(15000) });

@@ -18,7 +18,7 @@ services:
       retries: 10
 
   users-svc:
-    image: gc292/users-svc:1.1
+    image: joaoconceicao/users-svc:1.2
     build: ./services/users-svc
     environment:
       DB_HOST: users-db
@@ -65,7 +65,7 @@ services:
     restart: "no"
 
   inference-svc:
-    image: gc292/inference-svc:1.1
+    image: joaoconceicao/inference-svc:1.4
     build: ./services/inference-svc
     environment:
       OLLAMA_URL: http://ollama:11434
@@ -76,7 +76,7 @@ services:
       - ollama
 
   recs-svc:
-    image: gc292/recs-svc:1.4
+    image: joaoconceicao/recs-svc:1.5
     build: ./services/recs-svc
     environment:
       DB_HOST: recs-db
@@ -97,7 +97,7 @@ services:
         condition: service_started
 
   recs-agent:
-    image: gc292/recs-svc:1.4
+    image: joaoconceicao/recs-svc:1.5
     build: ./services/recs-svc
     command: ["node", "src/agent.js"]
     restart: unless-stopped
@@ -144,7 +144,7 @@ services:
       - prometheus
 
   frontend:
-    image: gc292/frontend:1.0
+    image: joaoconceicao/frontend:1.1
     build: ./frontend
     ports:
       - "8080:80"

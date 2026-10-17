@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db/pool');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, asyncRoute } = require('../middleware/auth');
 const { recsCacheHitsTotal, recsCacheMissesTotal } = require('../metrics');
 const { generateRecommendations, storeRecommendations } = require('../recommender');
 
@@ -18,7 +18,7 @@ async function fetchProfile(token) {
 }
 
 // cached recs, generate on the fly if empty (cold-start; background agent normally pre-fills this)
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', requireAuth, asyncRoute(async (req, res) => {
   const userId = req.user.sub;
   const [rows] = await pool.query(
     'SELECT movie_title AS title, reason, generated_at FROM cached_recommendations WHERE user_id = ? ORDER BY generated_at DESC',
@@ -39,10 +39,10 @@ router.get('/me', requireAuth, async (req, res) => {
   } catch (err) {
     res.status(502).json({ error: 'could not generate recommendations', detail: err.message });
   }
-});
+}));
 
-// force a fresh batch, avoiding movies already cached for this user
-router.post('/refresh', requireAuth, async (req, res) => {
+// force a fresh batch (optionally steered by body.query), avoiding movies already cached for this user
+router.post('/refresh', requireAuth, asyncRoute(async (req, res) => {
   const userId = req.user.sub;
 
   const [existing] = await pool.query(
@@ -53,12 +53,19 @@ router.post('/refresh', requireAuth, async (req, res) => {
 
   try {
     const profile = await fetchProfile(req.token);
-    const recommendations = await generateRecommendations(profile, exclude);
+    const query = typeof req.body?.query === 'string' ? req.body.query.trim().slice(0, 300) : '';
+    const recommendations = await generateRecommendations(profile, exclude, query);
     await storeRecommendations(userId, recommendations);
     res.json({ recommendations });
   } catch (err) {
     res.status(502).json({ error: 'could not refresh recommendations', detail: err.message });
   }
-});
+}));
+
+// drop this user's cached recs; the next GET /me regenerates them (called by users-svc when the profile changes)
+router.delete('/me', requireAuth, asyncRoute(async (req, res) => {
+  await pool.query('DELETE FROM cached_recommendations WHERE user_id = ?', [req.user.sub]);
+  res.sendStatus(204);
+}));
 
 module.exports = router;
