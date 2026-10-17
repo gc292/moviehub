@@ -126,3 +126,7 @@ bench-cloud duration="180" concurrency="60" keep="no":
     USERS_URL="$base/api" RECS_URL="$base/api" \
       PROM_URL="http://$ip:$(port prometheus)" GRAFANA_URL="http://$ip:$(port grafana)" \
       DURATION={{duration}} CONCURRENCY={{concurrency}} node scripts/bench.mjs
+
+# Login load for demonstrating the users-svc HPA in the current kubectl context.
+autoscaling-demo:
+    bash scripts/autoscaling-demo.sh
