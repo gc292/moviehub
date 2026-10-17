@@ -86,18 +86,25 @@ communicating over plain HTTP within a private network:
 \item \textbf{recs-svc} -- serves cached recommendations for the current
   user, or triggers generation on a cache miss by calling
   \textbf{inference-svc}. Owns \textbf{recs-db} (MariaDB), which stores the
-  per-user recommendation cache.
+  per-user recommendation cache. When a profile changes, users-svc has
+  this service drop that user's cached rows (\texttt{DELETE
+  /recommendations/me}), so the next load regenerates from the new bio.
+  \texttt{POST /recommendations/refresh} takes an optional free-text
+  request (e.g.\ ``a 90s thriller'') that steers the new batch.
 \item \textbf{inference-svc} -- a stateless wrapper around
   \textbf{Ollama}, running the \texttt{llama3.2:3b} model. Builds a
-  prompt from the caller's profile and parses the model's JSON response
-  into a list of titles with reasons.
+  prompt from the caller's profile -- or, when the user typed a request,
+  from that request alone, since the 3B model otherwise keeps echoing the
+  bio -- and parses the model's JSON response into a list of titles with
+  reasons. Empty or malformed output is rejected and the Ollama call is
+  bounded by a timeout.
 \item \textbf{recs-agent} -- a background agent built from the
   \texttt{recs-svc} image (\texttt{node src/agent.js}). On a schedule it
   lists user profiles from \textbf{users-svc}, picks users with no cached
   recommendations or stale ones (at most five per run, sequentially, since
   Ollama is CPU-only), and calls \textbf{inference-svc} to fill
   \textbf{recs-db}, so recommendations are waiting at login.
-\item \textbf{frontend} -- a React/Vite SPA served by nginx, which also reverse-proxies \texttt{/api} to users-svc and recs-svc (single origin, no CORS): registration/login, profile editing, browsing other users, and a recommendations view that handles cache, slow generation and errors.
+\item \textbf{frontend} -- a React/Vite SPA served by nginx, which also reverse-proxies \texttt{/api} to users-svc and recs-svc (single origin, no CORS): registration/login, profile editing, browsing other users, and a recommendations view that handles cache, slow generation and errors, with a box to ask for a specific kind of movie.
 \end{itemize}
 
 Each backend service exposes \texttt{/health/live} and
@@ -382,7 +389,15 @@ database-query cost. This motivates horizontal scaling of
 the next lever for the system to sustain higher concurrent load with
 flat tail latency. \texttt{recs-svc} is configured with a CPU-based
 HorizontalPodAutoscaler (1--5 replicas at 50\% CPU) for this purpose;
-evaluating its effect under load is left as future work.
+its effect was then measured on the cloud cluster. A mixed workload (45\%
+own-profile reads, 30\% cached recommendation reads, 15\% profile
+listings, 10\% logins) ran through the public frontend for 120 seconds
+with 40 concurrent clients. All 32,135 requests succeeded. The autoscalers
+took \texttt{users-svc} to 10 and \texttt{recs-svc} to 5 replicas, their
+configured maximums, with no Prometheus counter resets across the scaling
+events. Per-endpoint p95 latency was 123--192\,ms for reads and 771\,ms for
+bcrypt logins, with peaks of about 203 and 70 requests/second at the two
+services.
 
 The same test was repeated against the live cloud cluster, hitting
 \texttt{recs-svc} directly on its external \texttt{NodePort} from a
