@@ -122,7 +122,8 @@ sast:
   before_script:
     - echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
   script:
-    - docker build --pull -t "$IMAGE_PREFIX/$COMPONENT:$CI_COMMIT_SHA" "$BUILD_CONTEXT"
+    # the cluster is linux/amd64; without --platform an arm64 runner (Apple Silicon) publishes arm64-only images
+    - docker build --pull --platform linux/amd64 -t "$IMAGE_PREFIX/$COMPONENT:$CI_COMMIT_SHA" "$BUILD_CONTEXT"
     - docker push "$IMAGE_PREFIX/$COMPONENT:$CI_COMMIT_SHA"
 
 build-frontend:
