@@ -30,7 +30,7 @@ variable "worker_machine_type" {
 
 variable "inference_machine_type" {
   type    = string
-  default = "e2-highcpu-8"
+  default = "e2-highcpu-16"
 }
 
 variable "ssh_pub_key_path" {

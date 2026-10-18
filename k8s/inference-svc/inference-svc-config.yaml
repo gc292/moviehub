@@ -7,3 +7,5 @@ metadata:
 data:
   OLLAMA_URL: http://ollama:11434
   OLLAMA_MODEL: llama3.2:3b
+  # a cold model load after a VM restart takes >55s; aborting the request aborts the load
+  OLLAMA_TIMEOUT_MS: "180000"
