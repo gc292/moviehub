@@ -37,12 +37,17 @@ spec:
           image: ollama/ollama:latest
           imagePullPolicy: IfNotPresent
 
+          env:
+            # default is 5m: an idle model is unloaded and the next call pays a cold load
+            - name: OLLAMA_KEEP_ALIVE
+              value: 24h
+
           resources:
             requests:
               cpu: "4"
               memory: 4Gi
             limits:
-              cpu: "7"
+              cpu: "15"   # was 7: caps the container below the node size (e2-highcpu-16 has 16 vCPUs)
               memory: 6Gi
 
           ports:

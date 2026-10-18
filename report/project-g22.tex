@@ -29,14 +29,13 @@ inference service, deployed both locally via Docker Compose and on a
 self-hosted Kubernetes cluster provisioned with Terraform and Ansible on
 Google Cloud. The base solution covers the four required steps --
 application, local containerization, Kubernetes deployment via
-Infrastructure-as-Code, and operations tooling (Prometheus/Grafana). As the
-advanced component, the group implemented and empirically verified
-\emph{persistent state across infrastructure shutdown}: the cloud cluster's
-VMs can be stopped and restarted without losing any database or model
-state. The group additionally implemented a CI/CD pipeline with automated security
-analysis (SAST, dependency and container image scanning) that tests,
-packages and deploys the application on default-branch updates. CPU-based
-horizontal scaling is also implemented for the stateless backend services. The report closes with a throughput/latency evaluation of the
+Infrastructure-as-Code, and operations tooling (Prometheus/Grafana). The group implemented all four advanced options: \emph{persistent state
+across infrastructure shutdown} (the cloud cluster's VMs can be stopped and
+restarted without losing any database or model state); a \emph{CI/CD
+pipeline} that tests, packages and deploys default-branch updates; a
+\emph{DevSecOps} extension of it with SAST, dependency and container image
+scanning; and CPU-based \emph{automatic scaling} of the stateless backend
+services. The report closes with a throughput/latency evaluation of the
 recommendations read path under increasing client concurrency.
 
 \keywords{Microservices \and Kubernetes \and Infrastructure as Code \and Persistent storage \and LLM inference.}
@@ -58,14 +57,15 @@ end-to-end as a microservice architecture, progressing from a local
 Docker Compose stack to a self-hosted Kubernetes cluster provisioned
 entirely through Infrastructure-as-Code, with no managed Kubernetes
 offering involved, per the course's constraints; second, to add
-advanced capabilities beyond the base requirements. The primary target was
-\emph{persistent state with self-hosted storage}, since the project's
-stateful components (two MariaDB databases and the Ollama model volume)
-made this a natural and verifiable target: an operator should be able to
-stop every VM in the cloud cluster and later turn it back on without
-losing any application data. The group also built a GitLab CI/CD pipeline with integrated security
-checks, with component-specific validation and automated scanning, while changes merged to
-the default branch are deployed automatically.
+advanced capabilities beyond the base requirements. The course asks for one of four options; the group implemented all four.
+With \emph{persistent state on self-hosted storage}, the project's stateful
+components (two MariaDB databases and the Ollama model volume) survive a
+full shutdown: an operator can stop every VM in the cloud cluster and later
+turn it back on without losing any application data. A GitLab CI/CD
+pipeline with integrated security checks (SAST, dependency and image
+scanning) validates and scans the components, and changes merged to the
+default branch are deployed automatically. CPU-based automatic scaling adds
+replicas of the stateless services as load grows.
 
 Section~\ref{sec:arch} covers the base system's architecture and
 deployment. Section~\ref{sec:advanced} covers the persistent-state advanced
@@ -242,7 +242,7 @@ or \texttt{recs-svc} past one replica.
 \section{Advanced Component: Persistent State Across Shutdown}
 \label{sec:advanced}
 
-The chosen advanced feature is deploying the application with persistent
+The first advanced feature is deploying the application with persistent
 state such that the entire cloud infrastructure can be shut down (all
 VMs stopped) and later turned back on without losing any application
 state -- i.e., \texttt{gcloud compute instances stop}/\texttt{start}, not
@@ -413,7 +413,7 @@ request count large enough at each level to amortize start-up effects.
 Table~\ref{tab:eval} reports achieved throughput and latency
 percentiles; there were zero failed requests at every concurrency level.
 
-\begin{table}[t]
+\begin{table}[!ht]
 \centering
 \caption{Throughput and latency of \texttt{recs-svc}'s cached-read path
 (single service instance, single MariaDB instance) as client
@@ -489,8 +489,8 @@ results should not be generalized to all client locations or workloads.
 
 The project combines the base application, Docker Compose, self-hosted
 Kubernetes provisioned through IaC, and Prometheus/Grafana monitoring.
-Advanced capabilities include persistent storage, CI/CD, automated
-security checks and CPU-based horizontal scaling. Persistent state was verified against a real stop/start cycle on live
+The group implemented all four advanced options: persistent storage, CI/CD,
+automated security checks (DevSecOps) and CPU-based horizontal scaling. Persistent state was verified against a real stop/start cycle on live
 cloud infrastructure rather than asserted from configuration alone. The scaling demonstration
 confirmed automatic scale-out and scale-in. Cached-read measurements show
 increasing throughput with client concurrency and different latency

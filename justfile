@@ -80,13 +80,13 @@ urls:
 # SECURITY: NodePort is reachable from the whole internet (firewall allows
 # 30000-32767 from 0.0.0.0/0), and grafana uses default credentials.
 
-# Publish grafana/prometheus on NodePort (internet-open, see note). The frontend is already
-# a NodePort from its manifest (k8s/frontend/frontend-service.yaml) and is left alone.
+# (The frontend is already a NodePort from k8s/frontend/frontend-service.yaml and is left alone.)
+# Publish grafana/prometheus on NodePort (internet-open, see note).
 expose:
     for s in grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"NodePort"}}'; done
 
-# Put grafana/prometheus back to ClusterIP (internal only). Never touches the frontend:
-# its public NodePort is part of the deployment, not a temporary exposure.
+# (Never touches the frontend: its public NodePort is part of the deployment.)
+# Put grafana/prometheus back to ClusterIP (internal only).
 unexpose:
     for s in grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"ClusterIP"}}'; done
 
