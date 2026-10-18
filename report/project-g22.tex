@@ -35,7 +35,8 @@ advanced component, the group implemented and empirically verified
 VMs can be stopped and restarted without losing any database or model
 state. The group additionally implemented a CI/CD pipeline with automated security
 analysis (SAST, dependency and container image scanning) that tests,
-packages and deploys the application on every commit. The report closes with a throughput/latency evaluation of the
+packages and deploys the application on default-branch updates. CPU-based
+horizontal scaling is also implemented for the stateless backend services. The report closes with a throughput/latency evaluation of the
 recommendations read path under increasing client concurrency.
 
 \keywords{Microservices \and Kubernetes \and Infrastructure as Code \and Persistent storage \and LLM inference.}
@@ -56,19 +57,19 @@ The project's goal was twofold: first, to build and deploy the application
 end-to-end as a microservice architecture, progressing from a local
 Docker Compose stack to a self-hosted Kubernetes cluster provisioned
 entirely through Infrastructure-as-Code, with no managed Kubernetes
-offering involved, per the course's constraints; second, to add one
-advanced capability beyond the base requirements. The group chose
-\emph{persistent state with self-hosted storage}, since the project's two
+offering involved, per the course's constraints; second, to add
+advanced capabilities beyond the base requirements. The primary target was
+\emph{persistent state with self-hosted storage}, since the project's
 stateful components (two MariaDB databases and the Ollama model volume)
 made this a natural and verifiable target: an operator should be able to
 stop every VM in the cloud cluster and later turn it back on without
 losing any application data. The group also built a GitLab CI/CD pipeline with integrated security
-checks, so that every commit is tested and scanned and every change merged to
-the default branch is deployed automatically.
+checks, with component-specific validation and automated scanning, while changes merged to
+the default branch are deployed automatically.
 
 Section~\ref{sec:arch} covers the base system's architecture and
 deployment. Section~\ref{sec:advanced} covers the persistent-state advanced
-feature and how it was verified. Section~\ref{sec:cicd} describes the CI/CD and DevSecOps pipeline. Section~\ref{sec:eval} reports a
+feature and how it was verified. Section~\ref{sec:cicd} describes the CI/CD and DevSecOps pipeline. Section~\ref{sec:scaling} describes automatic scaling. Section~\ref{sec:eval} reports a
 throughput/latency study of the recommendations read path as client
 concurrency increases.
 
@@ -125,8 +126,8 @@ cluster on Google Cloud Compute Engine, bootstrapped with \texttt{kubeadm}.
 The cloud cluster has one control-plane VM and three worker VMs: two
 general-purpose workers (\texttt{e2-standard-4}) running the backend
 services and databases, and one dedicated, larger worker
-(\texttt{e2-highcpu-8}) reserved for Ollama, which is the only
-CPU-bound workload in the system. The Ollama \texttt{Deployment} uses a
+(\texttt{e2-highcpu-8}) primarily intended for Ollama, which is the main
+inference workload in the system. The Ollama \texttt{Deployment} uses a
 soft node affinity toward that host rather than a hard
 \texttt{nodeSelector}, so the same manifest still schedules on
 \texttt{kind}, which has no node by that name. All four VMs are
@@ -145,7 +146,8 @@ documented for the three-person team to avoid state corruption.
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[
-  box/.style={draw, rounded corners, align=center, minimum height=0.8cm, font=\scriptsize},
+  box/.style={draw, rounded corners, align=center,
+              minimum height=0.8cm, font=\scriptsize},
   svc/.style={box, fill=blue!8, minimum width=2.1cm},
   db/.style={box, fill=orange!12, minimum width=1.8cm},
   obs/.style={box, fill=green!10, minimum width=1.9cm},
@@ -164,35 +166,67 @@ documented for the three-person team to avoid state corruption.
   \node[db, below=0.45cm of recs] (recsdb) {recs-db\\MariaDB};
   \node[infra, below=0.45cm of inf] (ollama) {Ollama\\llama3.2:3b};
 
-  \node[obs, right=2.1cm of recs, yshift=0.0cm] (prom) {Prometheus};
+  \node[obs, right=2.1cm of recs] (prom) {Prometheus};
   \node[obs, below=0.4cm of prom] (graf) {Grafana};
 
+  % Browser and frontend
   \draw[->] (client) -- (frontend);
   \draw[->] (frontend) -- (users);
   \draw[->] (frontend) -- (recs);
+
+  % Profile retrieval
+  \draw[->] (recs.west) --
+    node[above, font=\tiny] {profile lookup}
+    (users.east);
+
+  % Dedicated databases
   \draw[->] (users) -- (usersdb);
   \draw[->] (recs) -- (recsdb);
-  \draw[->] (recs) -- (inf);
+
+  % Inference: bypass the recommendations database
+  \draw[->] (recs.south east)
+    to[out=-35, in=35] (inf.north east);
   \draw[->] (inf) -- (ollama);
+
+  % Background recommendation agent
   \draw[->] (agent) -- (recsdb);
   \draw[->] (agent.south) |- (inf.west);
   \draw[->] (agent.north) -- (users.south east);
-  \draw[->, dashed, gray] (users.east) to[out=0, in=180] (prom.north west);
+
+  % Monitoring: routes separated from profile lookup
+  \draw[->, dashed, gray] (users.north east)
+    -- ++(0,0.25)
+    -| (prom.north);
   \draw[->, dashed, gray] (recs.east) -- (prom.west);
-  \draw[->, dashed, gray] (inf.east) to[out=0, in=-135] (prom.south west);
+  \draw[->, dashed, gray] (inf.east)
+    to[out=0, in=-135] (prom.south west);
   \draw[->] (prom) -- (graf);
 
   \begin{scope}[on background layer]
-    \node[infra, fit=(users)(recs)(inf)(agent)(usersdb)(recsdb)(ollama)(prom)(graf),
-          inner sep=0.35cm, label={[font=\scriptsize]below:Docker Compose (local) \quad or \quad Kubernetes (kind / self-hosted GCP via kubeadm, Terraform \& Ansible)}]
-          {};
+    \node[
+      infra,
+      fit=(users)(recs)(inf)(agent)(usersdb)(recsdb)(ollama)(prom)(graf),
+      inner sep=0.35cm,
+      label={[font=\scriptsize]below:
+        Docker Compose (local) \quad or \quad
+        Kubernetes (kind / self-hosted GCP via kubeadm, Terraform \& Ansible)}
+    ] {};
   \end{scope}
 \end{tikzpicture}
-\caption{Application components and their deployment substrate. Dashed arrows
-are Prometheus scrape targets. The same component graph runs under Docker
-Compose or either Kubernetes cluster.}
+\caption{Application components and their deployment substrate.
+Solid arrows indicate application calls or data access.
+Dashed arrows identify Prometheus scrape targets.
+The same component graph runs under Docker Compose or either Kubernetes cluster.}
 \label{fig:arch}
 \end{figure}
+
+After installing the prerequisites in the root README, authenticate with
+\texttt{gcloud auth login} and \texttt{gcloud auth application-default login},
+select the GCP project, and configure the project's SSH public/private key
+paths. From the repository root, review \texttt{just tf-plan}, then run
+\texttt{just provision} to provision the VMs, bootstrap Kubernetes, deploy
+the application and synchronize CI credentials. Verify with
+\texttt{just nodes}, \texttt{just pods} and \texttt{just urls}.
 
 \subsection{Observability}
 
@@ -241,12 +275,12 @@ inferred from configuration: a test user was registered, a profile was
 set, and a real recommendation was generated and cached (exercising both
 MariaDB instances and pulling the Ollama model). The exact node names,
 internal/external IPs, user profile, and cached recommendation
-(including generation timestamp) were recorded. All three VMs were then
+(including generation timestamp) were recorded. All four VMs were then
 stopped with \texttt{gcloud compute instances stop} and later restarted
 with \texttt{gcloud compute instances start}, with no Terraform or
 Ansible playbook rerun in between. After restart: the external IPs were
 confirmed byte-identical to the pre-stop values; \texttt{kubectl}, using
-the \emph{original, untouched} kubeconfig, reported all three nodes
+the \emph{original, untouched} kubeconfig, reported all four nodes
 \texttt{Ready} within roughly 10 seconds of SSH becoming reachable; every
 pod recovered to \texttt{Running}/\texttt{Ready} without any Ansible
 rerun; logging in as the same test user returned a byte-identical
@@ -282,8 +316,8 @@ member (Docker executor with privileged Docker-in-Docker), started with
   \draw[->] (build) -- (sec);
   \draw[->] (sec) -- (deploy);
 \end{tikzpicture}
-\caption{Pipeline stages. A failing stage stops all later stages, so vulnerable
-or broken code never reaches the cluster.}
+\caption{Pipeline stages. Failures in the configured checks prevent
+subsequent stages and deployment.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -313,7 +347,8 @@ automatically after provisioning (\texttt{just ci-config}).
 
 \subsection{Security analysis}
 
-Three automated checks run on every commit:
+Security checks run automatically in the pipeline; dependency audits follow
+the component-change rules of the test jobs:
 \begin{itemize}
 \item \textbf{Static Application Security Testing (SAST)} -- Semgrep scans the
   backend and frontend source with its JavaScript, TypeScript and Node.js
@@ -324,7 +359,7 @@ Three automated checks run on every commit:
 \item \textbf{Container image scanning} -- Trivy scans each pushed image (OS
   packages and libraries) and blocks deployment on HIGH or CRITICAL
   vulnerabilities that have an available fix; vulnerabilities without a fix
-  are excluded from the result, since no action could resolve them.
+  are excluded from this gate and remain a residual risk.
 \end{itemize}
 To pass these checks, the images were hardened: they use the current
 \texttt{node:24-alpine} base with \texttt{apk upgrade} applied, install
@@ -341,8 +376,31 @@ testing, packaging and deploying on every commit. Its trade-off is that the
 image tags in the Git manifests are not updated, so Git does not describe the
 exact running version. A pull-based GitOps approach (ArgoCD, with CI
 committing the new tags) would make Git the single source of truth and
-correct manual drift, and is the natural next step.
+correct manual drift.
 
+
+\section{Advanced Component: Automatic Scaling}
+\label{sec:scaling}
+
+CPU-based HorizontalPodAutoscalers use metrics-server to scale
+\texttt{users-svc} from 1--10 replicas at 15\% of requested CPU (a low
+demonstration target), and \texttt{recs-svc} from 1--5 at 50\%.
+Horizontal scaling distributes requests across independent processes;
+state remains in MariaDB and JWT authentication needs no server-side
+sessions. Its costs include additional database connections and a need
+for per-Pod monitoring. Vertical scaling can also help, including native
+worker-thread operations such as bcrypt, but remains constrained by one
+node's capacity. We chose horizontal scaling for these stateless services
+and a larger, statically sized node for Ollama; no automatic vertical
+scaler or VM autoscaler is deployed.
+
+To validate automatic scaling, \texttt{just autoscaling-demo}
+generated four concurrent clients issuing real login requests for
+180 seconds. The Users Service scaled automatically from one to ten
+replicas as CPU utilization exceeded the configured target. After
+the workload ended, CPU utilization dropped and the HPA reduced the
+service back to one replica following its stabilization window.
+No manual replica adjustments were made during this cycle.
 
 \section{Evaluation}
 \label{sec:eval}
@@ -376,20 +434,13 @@ Concurrency & Throughput (req/s) & Mean (ms) & p50 (ms) & p95 (ms) & p99 (ms) \\
 \end{table}
 
 Throughput rises with concurrency but plateaus around 1,800--2,000
-requests/second past roughly 25 concurrent clients, while mean and p95
-latency grow approximately linearly with concurrency throughout the
-tested range. This is consistent with a single-instance, single-threaded
-Node.js service: once arrivals exceed what one event-loop/database
-connection pool can drain, additional concurrent clients mostly add
-queueing delay rather than additional throughput. The read path itself
-is cheap (sub-millisecond at concurrency 1), so the plateau reflects
-request-handling and connection-pool saturation rather than
-database-query cost. This motivates horizontal scaling of
-\texttt{recs-svc} (multiple replicas behind the Kubernetes Service) as
-the next lever for the system to sustain higher concurrent load with
-flat tail latency. \texttt{recs-svc} is configured with a CPU-based
-HorizontalPodAutoscaler (1--5 replicas at 50\% CPU) for this purpose;
-its effect was then measured on the cloud cluster. A mixed workload (45\%
+requests/second beyond roughly 25 clients, while latency increases.
+Mean latency at concurrency 1 is 1.2\,ms. These observations suggest
+queueing at a capacity limit, but do not isolate the bottleneck among
+request handling, connection pools, database work and the load generator.
+Horizontal scaling is a candidate improvement whose benefit must be
+measured rather than inferred from this table alone. On the cloud cluster,
+a mixed workload (45\%
 own-profile reads, 30\% cached recommendation reads, 15\% profile
 listings, 10\% logins) ran through the public frontend for 120 seconds
 with 40 concurrent clients. All 32,135 requests succeeded. The autoscalers
@@ -399,7 +450,8 @@ events. Per-endpoint p95 latency was 123--192\,ms for reads and 771\,ms for
 bcrypt logins, with peaks of about 203 and 70 requests/second at the two
 services.
 
-The same test was repeated against the live cloud cluster, hitting
+The cached-read experiment from Table~\ref{tab:eval} was repeated against
+the live cloud cluster, hitting
 \texttt{recs-svc} directly on its external \texttt{NodePort} from a
 client outside GCP (not through \texttt{kubectl port-forward}, which
 tunnels every request through the Kubernetes API server and is unsuitable
@@ -425,40 +477,24 @@ Concurrency & Throughput (req/s) & Mean (ms) & p50 (ms) & p95 (ms) & p99 (ms) \\
 \end{tabular}
 \end{table}
 
-Here the regime is the opposite of the local test: mean latency stays
-flat at approximately 245ms regardless of concurrency, while throughput
-scales almost perfectly linearly with it (throughput $\approx$
-concurrency~/~0.245s at every level tested). Since the local test already
-showed the service itself responds in low single-digit milliseconds, the
-flat 245ms is round-trip network latency between the client and the
-\texttt{us-central1} region, not server processing time -- each client is
-latency-bound, waiting on the network rather than on the service, so
-adding concurrent clients adds throughput almost for free up to the 100
-tested here, with no sign of server-side saturation. The two tables
-together describe the system's two different bottleneck regimes: compute-
-and connection-pool-bound when clients are close (same host, no network
-hop), network-RTT-bound when they are not -- real clients of a deployed
-service fall in the second regime, so the plateau in Table~\ref{tab:eval}
-is a ceiling this deployment is nowhere near reaching in practice.
+In the external-client experiment, mean latency stays near 245\,ms while
+throughput grows approximately as concurrency divided by response time.
+This is consistent with substantial network latency on the tested path
+to \texttt{us-central1}; it does not independently separate network and
+server time or establish the deployment's maximum capacity. No saturation
+is visible within this experiment's tested concurrency range, and these
+results should not be generalized to all client locations or workloads.
 
 \section{Conclusion}
 
-The group delivered the full base solution (application, Docker Compose,
-self-hosted Kubernetes via Infrastructure-as-Code, and Prometheus/Grafana
-observability) and the persistent-state advanced component, with the
-latter verified against a real stop/start cycle on live cloud
-infrastructure rather than asserted from configuration alone. A GitLab CI/CD pipeline complements this: every commit is tested and checked
-with SAST, dependency and container image scans, and every change to the
-default branch is built, deployed and health-checked automatically. The
-evaluation shows two distinct regimes for the same read path: close to
-2,000 requests/second with sub-60ms tail latency at 100 concurrent
-clients when network latency is negligible, identifying service-level
-horizontal scaling as the natural next step for higher load in that
-regime; and, against the live GCP cluster over a real external network
-path, throughput scaling linearly with concurrency up to 404
-requests/second at 100 concurrent clients with no sign of server-side
-saturation, confirming that a real deployed client is bottlenecked by
-network round-trip time long before it reaches this deployment's actual
-capacity ceiling.
+The project combines the base application, Docker Compose, self-hosted
+Kubernetes provisioned through IaC, and Prometheus/Grafana monitoring.
+Advanced capabilities include persistent storage, CI/CD, automated
+security checks and CPU-based horizontal scaling. Persistent state was verified against a real stop/start cycle on live
+cloud infrastructure rather than asserted from configuration alone. The scaling demonstration
+confirmed automatic scale-out and scale-in. Cached-read measurements show
+increasing throughput with client concurrency and different latency
+profiles locally and over the external cloud path, without establishing
+universal bottlenecks or a maximum production capacity.
 
 \end{document}
