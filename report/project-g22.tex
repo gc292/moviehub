@@ -17,13 +17,13 @@
 \titlerunning{Group 22 -- Movie Recommendation Hub}
 
 \author{Jo\~ao Concei\c{c}\~ao (IST109480) \and Guilherme Caria (IST121557) \and Sarthak Joshi (IST119818)}
-\authorrunning{Concei\c{c}\~ao et al.}
+\authorrunning{Group 22 et al.}
 \institute{Instituto Superior T\'ecnico, Universidade de Lisboa, Portugal}
 
 \maketitle
 
 \begin{abstract}
-This report describes g22's submission for the PSIA course project: a
+This report describes our submission for the PSIA course project: a
 microservice-based movie recommendation application with an LLM-backed
 inference service, deployed both locally via Docker Compose and on a
 self-hosted Kubernetes cluster provisioned with Terraform and Ansible on
@@ -41,7 +41,7 @@ recommendations read path under increasing client concurrency.
 \keywords{Microservices \and Kubernetes \and Infrastructure as Code \and Persistent storage \and LLM inference.}
 \end{abstract}
 
-\noindent\textbf{Video:} \texttt{[VIDEO LINK TBD]}
+\noindent\textbf{Video:} \texttt{https://youtu.be/1DdAzPTUq7s}
 
 \section{Introduction}
 
@@ -57,7 +57,7 @@ end-to-end as a microservice architecture, progressing from a local
 Docker Compose stack to a self-hosted Kubernetes cluster provisioned
 entirely through Infrastructure-as-Code, with no managed Kubernetes
 offering involved, per the course's constraints; second, to add
-advanced capabilities beyond the base requirements. The course asks for one of four options; the group implemented all four.
+advanced capabilities beyond the base requirements. The course asks for one of four options; we implemented all four.
 With \emph{persistent state on self-hosted storage}, the project's stateful
 components (two MariaDB databases and the Ollama model volume) survive a
 full shutdown: an operator can stop every VM in the cloud cluster and later
@@ -116,17 +116,18 @@ counters and \texttt{inference-svc} exposes Ollama call-latency buckets).
 
 \subsection{Deployment}
 
-Figure~\ref{fig:arch} shows the application and its two supported
-deployment substrates. Locally, every component runs as a Docker Compose
+Figure~\ref{fig:arch} shows the application and its three deployment
+targets. Locally, every component runs as a Docker Compose
 service on a single host, with named volumes backing both databases and
 the downloaded Ollama model. For Kubernetes, the identical set of
 manifests is applied to two different clusters: \texttt{kind} (a local,
 Docker-based cluster, used for fast manifest iteration) and a self-hosted
 cluster on Google Cloud Compute Engine, bootstrapped with \texttt{kubeadm}.
-The cloud cluster has one control-plane VM and three worker VMs: two
-general-purpose workers (\texttt{e2-standard-4}) running the backend
+The cloud cluster has one control-plane VM (\texttt{e2-medium}, 2~vCPU and
+4\,GB) and three worker VMs: two
+general-purpose workers (\texttt{e2-standard-4}, 4~vCPU and 16\,GB each) running the backend
 services and databases, and one dedicated, larger worker
-(\texttt{e2-highcpu-8}) primarily intended for Ollama, which is the main
+(\texttt{e2-highcpu-16}, 16~vCPU and 16\,GB) primarily intended for Ollama, which is the main
 inference workload in the system. The Ollama \texttt{Deployment} uses a
 soft node affinity toward that host rather than a hard
 \texttt{nodeSelector}, so the same manifest still schedules on
@@ -281,9 +282,11 @@ with \texttt{gcloud compute instances start}, with no Terraform or
 Ansible playbook rerun in between. After restart: the external IPs were
 confirmed byte-identical to the pre-stop values; \texttt{kubectl}, using
 the \emph{original, untouched} kubeconfig, reported all four nodes
-\texttt{Ready} within roughly 10 seconds of SSH becoming reachable; every
-pod recovered to \texttt{Running}/\texttt{Ready} without any Ansible
-rerun; logging in as the same test user returned a byte-identical
+\texttt{Ready} shortly after SSH became reachable; the application pods
+then needed a few minutes (the pod network and \texttt{kube-proxy} restart
+first, and some pods crash-loop briefly until DNS and the databases are
+back) before every pod was \texttt{Running}/\texttt{Ready}, again without
+any Ansible rerun; logging in as the same test user returned a byte-identical
 profile and the same cached recommendation (same titles, same
 generation timestamp, confirming no regeneration occurred); and
 \texttt{ollama list} still reported the same model image ID, with the
@@ -299,7 +302,12 @@ that automatically tests, packages, scans and deploys the application
 (Figure~\ref{fig:pipeline}). Because the RNL GitLab instance offers no shared
 runners for students, the pipeline runs on a project runner hosted by a group
 member (Docker executor with privileged Docker-in-Docker), started with
-\texttt{scripts/runner.sh}.
+\texttt{scripts/runner.sh}. Jobs are routed by runner tags: the image builds
+need a runner tagged \texttt{amd64} and the deploy job one tagged
+\texttt{g22-local} that can reach the cluster. Builds pass
+\texttt{--platform linux/amd64}, because a runner on an arm64 host (such as
+Apple Silicon) would otherwise publish arm64-only images that the amd64
+cluster nodes cannot run; the Trivy scan exposed exactly this.
 
 \begin{figure}[t]
 \centering
@@ -385,18 +393,27 @@ correct manual drift.
 CPU-based HorizontalPodAutoscalers use metrics-server to scale
 \texttt{users-svc} from 1--10 replicas at 15\% of requested CPU (a low
 demonstration target), and \texttt{recs-svc} from 1--5 at 50\%.
-Horizontal scaling distributes requests across independent processes;
-state remains in MariaDB and JWT authentication needs no server-side
-sessions. Its costs include additional database connections and a need
-for per-Pod monitoring. Vertical scaling can also help, including native
-worker-thread operations such as bcrypt, but remains constrained by one
-node's capacity. We chose horizontal scaling for these stateless services
-and a larger, statically sized node for Ollama; no automatic vertical
-scaler or VM autoscaler is deployed.
+
+\textbf{Horizontal vs.\ vertical.} Vertical scaling (larger CPU/memory
+requests or a bigger node) needs no application change, but it has three
+limits here: a Node.js process runs JavaScript on one thread, so extra cores
+mostly sit idle (only native worker-thread work such as bcrypt benefits);
+changing a Pod's resources restarts it; and capacity is capped by one node.
+Horizontal scaling spreads requests across independent processes and adds
+availability. It suits these services because state remains in MariaDB and
+JWT authentication needs no server-side sessions; its costs are additional
+database connections and the need for per-Pod monitoring, which headless
+Services provide (Section~\ref{sec:arch}). We therefore scale
+\texttt{users-svc} and \texttt{recs-svc} horizontally. \texttt{inference-svc}
+and Ollama stay at one replica: Ollama is CPU-bound and serves one
+generation at a time, so more replicas would need more large nodes and
+duplicate model volumes. Vertical scaling is applied there statically (a
+larger node intended for Ollama, and explicit resource limits). No
+VerticalPodAutoscaler or VM autoscaler is deployed.
 
 To validate automatic scaling, \texttt{just autoscaling-demo}
 generated four concurrent clients issuing real login requests for
-180 seconds. The Users Service scaled automatically from one to ten
+180 seconds. \texttt{users-svc} scaled automatically from one to ten
 replicas as CPU utilization exceeded the configured target. After
 the workload ended, CPU utilization dropped and the HPA reduced the
 service back to one replica following its stabilization window.
@@ -439,20 +456,13 @@ Mean latency at concurrency 1 is 1.2\,ms. These observations suggest
 queueing at a capacity limit, but do not isolate the bottleneck among
 request handling, connection pools, database work and the load generator.
 Horizontal scaling is a candidate improvement whose benefit must be
-measured rather than inferred from this table alone. On the cloud cluster,
-a mixed workload (45\%
-own-profile reads, 30\% cached recommendation reads, 15\% profile
-listings, 10\% logins) ran through the public frontend for 120 seconds
-with 40 concurrent clients. All 32,135 requests succeeded. The autoscalers
-took \texttt{users-svc} to 10 and \texttt{recs-svc} to 5 replicas, their
-configured maximums, with no Prometheus counter resets across the scaling
-events. Per-endpoint p95 latency was 123--192\,ms for reads and 771\,ms for
-bcrypt logins, with peaks of about 203 and 70 requests/second at the two
-services.
+measured rather than inferred from this table alone, so it is measured on the
+cloud cluster below.
 
 The cached-read experiment from Table~\ref{tab:eval} was repeated against
 the live cloud cluster, hitting
-\texttt{recs-svc} directly on its external \texttt{NodePort} from a
+\texttt{recs-svc} directly on a \texttt{NodePort} opened for the test (the
+committed manifests expose only the frontend, on port 31328) from a
 client outside GCP (not through \texttt{kubectl port-forward}, which
 tunnels every request through the Kubernetes API server and is unsuitable
 for load testing -- an initial attempt through it stalled at under one
@@ -484,6 +494,17 @@ to \texttt{us-central1}; it does not independently separate network and
 server time or establish the deployment's maximum capacity. No saturation
 is visible within this experiment's tested concurrency range, and these
 results should not be generalized to all client locations or workloads.
+
+\textbf{Mixed workload and autoscaling.} To observe the autoscalers of
+Section~\ref{sec:scaling} under a realistic mix, rather than the login-only
+demonstration there, a mixed workload (45\% own-profile reads, 30\% cached
+recommendation reads, 15\% profile listings, 10\% logins) ran through the
+public frontend for 120 seconds with 40 concurrent clients. All 32,135
+requests succeeded. The autoscalers took \texttt{users-svc} to 10 and
+\texttt{recs-svc} to 5 replicas, their configured maximums, with no
+Prometheus counter resets across the scaling events. Per-endpoint p95
+latency was 123--192\,ms for reads and 771\,ms for bcrypt logins, with
+peaks of about 203 and 70 requests/second at the two services.
 
 \section{Conclusion}
 

@@ -69,8 +69,8 @@ terraform destroy -var="project_id=psia-g22-movieapp"
 ## Cost
 
 1x `e2-medium` control-plane (2 vCPU/4GB) + 2x `e2-standard-4` general
-workers (4 vCPU/16GB each) + 1x `e2-highcpu-8` dedicated inference worker
-(8 vCPU/8GB) in `us-central1`, drawn from the GCP trial credit. Only the
+workers (4 vCPU/16GB each) + 1x `e2-highcpu-16` dedicated inference worker
+(16 vCPU/16GB) in `us-central1`, drawn from the GCP trial credit. Only the
 Ollama node needs the extra CPU for inference cold starts, so it's a
 separate, bigger VM rather than bumping every worker — check the GCP
 pricing calculator for current on-demand rates before a long-running
