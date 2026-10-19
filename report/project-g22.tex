@@ -335,7 +335,13 @@ subsequent stages and deployment.}
 component (or the pipeline definition) changes. The frontend job runs ESLint,
 the TypeScript compiler, its Vitest suite and a production build; the backend
 jobs validate every source file with \texttt{node --check}, and
-\texttt{recs-svc} additionally runs its agent unit tests.
+\texttt{recs-svc} additionally runs its agent unit tests. The test stage also
+hosts the first two security checks, which need only source code and
+dependency manifests and therefore run before any image exists: every
+component job ends with an \texttt{npm audit} dependency check, and a
+separate Semgrep job performs static analysis of the code
+(Section~\ref{sec:security}). Failing early here avoids building and
+pushing images that would be rejected anyway.
 
 \textbf{Build.} All four images (\texttt{frontend}, \texttt{users-svc},
 \texttt{recs-svc}, \texttt{inference-svc}) are built and pushed to Docker Hub
@@ -354,6 +360,7 @@ concurrently. The deployment credentials (\texttt{KUBECONFIG},
 automatically after provisioning (\texttt{just ci-config}).
 
 \subsection{Security analysis}
+\label{sec:security}
 
 Security checks run automatically in the pipeline; dependency audits follow
 the component-change rules of the test jobs:
