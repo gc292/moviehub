@@ -18,6 +18,39 @@ down:
 logs:
     docker compose logs -f
 
+# --- Local Kubernetes (kind) ---
+
+# (Docker must be running; serves frontend :8080, grafana :3000, prometheus :9090; Ctrl+C stops the forwards, the cluster stays.)
+# Run the whole stack on a local kind cluster and serve it on localhost.
+kind:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 1; }
+    read -r cpus mem < <(docker info --format '{{{{.NCPU}} {{{{.MemTotal}}')
+    if [ "$cpus" -lt 4 ] || [ "$mem" -lt 7000000000 ]; then
+      echo "warning: Docker has $cpus CPUs / $((mem / 1024 / 1024 / 1024)) GB; Ollama requests 4 CPUs and 4 GB, so pods may stay Pending (raise Docker Desktop resources)" >&2
+    fi
+    k() { kubectl --context kind-psia-local "$@"; }
+    kind get clusters | grep -qx psia-local || kind create cluster --name psia-local
+    k apply -f k8s/metrics-server
+    k apply -f k8s/users-db -f k8s/recs-db
+    k apply -f k8s/users-svc -f k8s/recs-svc -f k8s/inference-svc -f k8s/ollama
+    k apply -f k8s/frontend -f k8s/prometheus -f k8s/grafana
+    echo "waiting for the stack; the first start also downloads the model (several minutes)..."
+    for s in users-db recs-db; do k rollout status statefulset/$s --timeout=10m; done
+    for d in users-svc recs-svc inference-svc ollama frontend prometheus grafana; do k rollout status deploy/$d --timeout=10m; done
+    k wait --for=condition=complete job/ollama-pull --timeout=30m
+    trap 'kill 0' EXIT
+    k port-forward svc/frontend 8080:80 &
+    k port-forward svc/grafana 3000:3000 &
+    k port-forward svc/prometheus 9090:9090 &
+    echo "frontend http://localhost:8080 | grafana http://localhost:3000 | prometheus http://localhost:9090"
+    wait
+
+# Delete the local kind cluster and everything in it.
+kind-down:
+    kind delete cluster --name psia-local
+
 # --- Cloud infrastructure (Terraform) ---
 
 tf-plan:

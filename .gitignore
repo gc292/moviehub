@@ -10,3 +10,18 @@ terraform/terraform.tfvars
 # Ansible-generated, environment-specific — never hand-edit or commit
 ansible/inventory.ini
 ansible/kubeconfig
+
+# LaTeX build artifacts — only the .tex source and final .pdf are committed
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+
+# Claude Code state, generated output and local planning notes (never pushed)
+.claude/
+out/
+.vitest/
+/Plans.md
+/spec.md
+/terraform.tfstate*
+terraform/.terraform.tfstate.lock.info
