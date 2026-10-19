@@ -8,20 +8,22 @@ cluster, and a self-hosted `kubeadm` cluster on GCP provisioned with Terraform
 and Ansible. It is monitored with Prometheus and Grafana, and the cloud cluster
 keeps its state across a full VM stop/start (the advanced feature).
 
+Demo video: https://youtu.be/1DdAzPTUq7s
+
 ## Components and published images
 
 | Service | Purpose | Docker Hub image | Host port |
 |---|---|---|---|
-| users-svc | Registration, JWT login and profiles | `gc292/users-svc:1.1` | 8081 |
-| recs-svc | Recommendations and SQL cache | `gc292/recs-svc:1.4` | 8083 |
+| users-svc | Registration, JWT login and profiles | `joaoconceicao/users-svc:1.2` | 8081 |
+| recs-svc | Recommendations and SQL cache | `joaoconceicao/recs-svc:1.5` | 8083 |
 | recs-agent | Background agent that pre-generates recommendations | same image as recs-svc, runs `node src/agent.js` | none |
-| inference-svc | Stateless Ollama wrapper | `gc292/inference-svc:1.1` | 8082 |
-| frontend | Web UI (React, served by nginx; proxies `/api`) | `gc292/frontend:1.0` | 8080 |
+| inference-svc | Stateless Ollama wrapper | `joaoconceicao/inference-svc:1.4` | 8082 |
+| frontend | Web UI (React, served by nginx; proxies `/api`) | `joaoconceicao/frontend:1.1` | 8080 |
 
 See [frontend/README.md](frontend/README.md) for frontend development.
 
-Published application images target **Linux/amd64**. Application images are published under `gc292/`. The `recs-svc:1.4` image
-was copied from the latest published `joaoconceicao/recs-svc:1.4`. Each stateful backend has its
+Published application images target **Linux/amd64** and are published under `joaoconceicao/` on Docker Hub
+(the CI pipeline also publishes commit-SHA builds under the account set in `DOCKERHUB_USERNAME`). Each stateful backend has its
 own MariaDB 11 container/database. Ollama runs `llama3.2:3b`; `ollama-pull` downloads
 that model. Database data and the model live in named volumes, not application
 images. MariaDB and Ollama continue to use their upstream images.
@@ -107,8 +109,8 @@ Use a new version tag after testing. Example for a future users-svc release:
 
 ```bash
 docker login
-docker build -t gc292/users-svc:1.2 services/users-svc
-docker push gc292/users-svc:1.2
+docker build --platform linux/amd64 -t joaoconceicao/users-svc:1.3 services/users-svc
+docker push joaoconceicao/users-svc:1.3
 ```
 
 Repeat for changed services and update their image references in root/standalone
@@ -140,7 +142,7 @@ not provision the cluster and are not the complete cloud/IaC solution.
 The users-svc Deployment uses:
 
 ```yaml
-image: gc292/users-svc:1.1
+image: joaoconceicao/users-svc:1.2
 imagePullPolicy: IfNotPresent
 ```
 
@@ -149,7 +151,7 @@ imagePullPolicy: IfNotPresent
 `k8s/frontend/` contains the frontend Deployment, Service and a ConfigMap with the nginx
 config (same routes as `frontend/nginx.conf`). nginx needs the `users-svc` and `recs-svc`
 Services to exist when it starts. The Deployment pulls the published
-`gc292/frontend:1.0` image when it is not already available on the node:
+`joaoconceicao/frontend:1.1` image when it is not already available on the node:
 
 ```bash
 kubectl --context kind-psia-local apply -f k8s/frontend
@@ -157,7 +159,7 @@ kubectl --context kind-psia-local port-forward service/frontend 8080:80   # http
 ```
 
 For local frontend changes, run `docker compose build frontend` and
-`kind load docker-image gc292/frontend:1.0 --name psia-local` before applying the
+`kind load docker-image joaoconceicao/frontend:1.1 --name psia-local` before applying the
 Deployment. If it is already running, restart it with
 `kubectl --context kind-psia-local rollout restart deployment/frontend`.
 
@@ -250,6 +252,20 @@ counts 5xx only, so it stays flat on a healthy system.
 
 ### Local Kubernetes (kind)
 
+Run the whole stack on kind with one command (Docker must be running; give it at
+least 4 CPUs and about 8 GB):
+
+```bash
+just kind        # create the cluster, apply the manifests, wait, serve on localhost
+just kind-down   # delete the cluster
+```
+
+`just kind` serves the frontend on http://localhost:8080, Grafana on :3000 and
+Prometheus on :9090; Ctrl+C stops the port-forwards and leaves the cluster
+running. The first start also downloads the model, which takes several minutes.
+It only uses the `kind-psia-local` context, so it never touches the cloud
+kubeconfig. The commands below are the manual steps for the monitoring stack.
+
 Apply `k8s/metrics-server` for CPU autoscaling. The versioned v0.8.0 manifest
 uses `--kubelet-insecure-tls` for the lab's self-signed kubelet certificates;
 remove that argument when kubelets use trusted serving certificates.
@@ -339,11 +355,14 @@ One shared build definition avoids repeating Docker login/build/push four times.
 
 Prerequisites (configure once):
 
-- A GitLab Docker executor runner supporting privileged Docker-in-Docker services,
-  accepting untagged jobs, with internet access and network access to the target
-  Kubernetes API. This works on any suitably configured runner host; no local
-  kind cluster, host Docker socket, or workstation paths are required. The RNL
-  instance has no shared student runners, so register a project/group runner.
+- GitLab Docker executor runners supporting privileged Docker-in-Docker services,
+  with internet access. Jobs are routed by tag: the four image builds need a
+  runner tagged `amd64`, and the deploy job needs one tagged `g22-local` that can
+  reach the target Kubernetes API; test and scan jobs run on any runner.
+  `scripts/runner.sh` reminds you to add the tags when it registers a runner. This
+  works on any suitably configured runner host; no local kind cluster, host Docker
+  socket, or workstation paths are required. The RNL instance has no shared
+  student runners, so register a project/group runner.
 - Four **public** Docker Hub repositories under one namespace: `frontend`,
   `users-svc`, `recs-svc`, `inference-svc`. Public images let Kubernetes pull them
   without additional registry secrets. Private repositories require an
@@ -418,15 +437,17 @@ unless explicitly stopped. Only one job runs at a time. Docker-in-Docker needs
 privileged containers; jobs get an isolated network and neither a host Docker
 socket nor a host kubeconfig. Keep this runner restricted to trusted project code.
 The host socket is mounted into the runner manager so it can launch job containers.
-The current application images target amd64; use an amd64 runner for the cloud
-cluster. An ARM runner would require cross-platform image builds separately.
+The cloud cluster is amd64, so builds pass `--platform linux/amd64`. On an arm64
+host (such as Apple Silicon) this builds through emulation, which is slower but
+publishes images the cluster can run; without the flag an arm64 runner would
+publish arm64-only images and the Trivy scan would fail with "no child with
+platform linux/amd64".
 
 No credentials belong in the repository. Pipeline [#245480](https://gitlab.rnl.tecnico.ulisboa.pt/psia/groups26/g22/-/pipelines/245480)
 ran the tests, image builds/publication and security scans. Its deployment job
 succeeded on retry after the cluster credentials were configured; application
 login was then checked through the public frontend. The earlier local runner
 and kind rehearsal are separate from this cloud execution.
-The stable `gc292/recs-svc:1.4` image is copied from the previous publisher.
 After recreating the cluster, run `just ci-config` (included in `just provision`)
 to refresh the pipeline credentials before deploying again.
 

@@ -1,7 +1,5 @@
 ## design brief
 
-who uses the app? -> evaluator, groupmates
-
 user must be able to:
 
 - register themselves in the app (POST /auth/register)
@@ -21,13 +19,6 @@ limitations:
 - token limit 2 hours, no refresh token, what happens when the token expires in the middle of performing operation?
 - two different origins / backend / cors - recs-svc (8083) and users-svc (8081)
 - token after logout still valid until it expires (2 hours)
-
-out of scope:
-
-- desktop only, non mobile
-- forgot password functionality
-- sso authentication
-- communication mechanism (messaging) between different users in the app
 
 ## screens
 
