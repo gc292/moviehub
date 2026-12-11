@@ -6,7 +6,7 @@ const NotFoundPage = () => {
   usePageTitle('Page not found');
   return (
     <main className={styles.page}>
-      <span className={styles.brand}>g22 movies</span>
+      <span className={styles.brand}>MovieHub</span>
       <div className="sticky-note">
         <h1>Page not found</h1>
         <Link to="/">Go back to recommendations</Link>

@@ -1,4 +1,4 @@
-# g22 frontend
+# MovieHub frontend
 
 Web UI for the Movie Recommendation Hub: register/log in, edit your profile, get AI movie
 recommendations, browse other users.
@@ -34,7 +34,7 @@ docker compose pull frontend
 docker compose up -d --no-build frontend   # http://localhost:8080
 ```
 
-This uses the published `gc292/frontend:1.0` image. To run local frontend changes,
+This uses the published `joaoconceicao/frontend:1.1` image. To run local frontend changes,
 use `docker compose up -d --build frontend` instead.
 
 ## Scripts

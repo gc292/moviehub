@@ -7,31 +7,14 @@ Ollama inference (4 VMs total), a VPC, and the firewall rules Kubernetes
 needs (SSH, the API server on 6443, NodePort range, internal pod/service
 traffic).
 
-## State is committed to git — read this before running anything
+## State management
 
-`terraform.tfstate` is tracked in this repo, not gitignored. We're not
-using a remote backend (e.g. a GCS bucket), so **git is the only thing
-keeping the team's Terraform state in sync.** This means:
-
-- **Before running `plan`, `apply`, or `destroy`: `git pull`.** If your
-  local state is behind, Terraform may not know about infrastructure a
-  teammate already created, and can try to recreate or destroy it.
-- **Immediately after `apply` or `destroy`: commit and push the updated
-  state.**
-  ```
-  git add terraform.tfstate terraform.tfstate.backup
-  git commit -m "Update terraform state"
-  git push
-  ```
-- **Never run `apply`/`destroy` if you know someone else is mid-run.**
-  Two concurrent applies against the same state file will corrupt it.
-- If state ever does drift or conflict, resolve it with `terraform plan`
-  first (read-only — shows the actual diff) before touching `apply`, and
-  loop the team in rather than force anything.
-
-This is a deliberate tradeoff for a 3-person course project — a real team
-would use a remote backend. Fine here as long as everyone follows the
-pull-before/push-after discipline above.
+Terraform state and backups are gitignored in this portfolio edition. Historical
+commits and branches preserve the original course snapshot, which tracked state.
+For a new deployment, use your own GCP project and initialize fresh state. Do not
+apply this copy against an existing cluster without recovering its authoritative
+state first. For shared infrastructure, configure a remote backend with locking
+and access controls; never commit state or credentials.
 
 ## Prerequisites
 
