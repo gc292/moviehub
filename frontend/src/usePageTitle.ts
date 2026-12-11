@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 export const usePageTitle = (title: string) => {
   useEffect(() => {
-    const newTitle = `${title} · g22 movies`;
+    const newTitle = `${title} · MovieHub`;
     document.title = newTitle;
   }, [title]);
 };

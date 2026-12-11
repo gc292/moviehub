@@ -13,7 +13,7 @@ const RouteErrorPage = () => {
 
   return (
     <main className={styles.page}>
-      <span className={styles.brand}>g22 movies</span>
+      <span className={styles.brand}>MovieHub</span>
       <div className="sticky-note" role="alert">
         <h1> Something went wrong. This page hit an unexpected error.</h1>
         <button type="button" onClick={() => window.location.reload()}>

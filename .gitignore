@@ -1,8 +1,7 @@
 node_modules/
 .DS_Store
 
-# Terraform — .tfstate is committed deliberately (shared team state, no
-# remote backend); .terraform/ (downloaded provider binaries) still isn't
+# Terraform state and local provider files
 terraform/.terraform/
 terraform/*.tfplan
 terraform/terraform.tfvars
@@ -25,3 +24,11 @@ out/
 /spec.md
 /terraform.tfstate*
 terraform/.terraform.tfstate.lock.info
+
+# Local secrets and generated frontend output
+*.tfstate
+*.tfstate.*
+.env
+.env.*
+!.env.example
+frontend/dist/

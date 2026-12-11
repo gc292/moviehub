@@ -11,7 +11,7 @@ const AppLayout = () => {
   return (
     <div className={styles.shell}>
       <div className={styles.brandRow}>
-        <span className={styles.brand}>g22 movies</span>
+        <span className={styles.brand}>MovieHub</span>
         <span className={styles.email}>{user?.email}</span>
       </div>
 
