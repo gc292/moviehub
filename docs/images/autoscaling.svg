@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="368" viewBox="0 0 960 368" font-family="system-ui,sans-serif" fill="#192c40">
+<title>Ready users-svc replicas on a local kind cluster</title>
+<rect width="960" height="368" fill="#faf9f5" rx="14"/>
+<text x="34" y="39" font-size="21" font-weight="bold">Ready replicas · users-svc</text>
+<text x="920" y="38" text-anchor="end" font-size="15">Local kind cluster · 16 Oct 2026</text>
+<rect x="195.5" y="68" width="243.10000000000002" height="232" fill="#ffe59a"/>
+<path d="M65 300H905" stroke="#c3c8cd"/><text x="47" y="305" text-anchor="end" font-size="15">0</text>
+<path d="M65 279H905" stroke="#c3c8cd"/><text x="47" y="284" text-anchor="end" font-size="15">1</text>
+<path d="M65 237H905" stroke="#c3c8cd"/><text x="47" y="242" text-anchor="end" font-size="15">3</text>
+<path d="M65 174H905" stroke="#c3c8cd"/><text x="47" y="179" text-anchor="end" font-size="15">6</text>
+<path d="M65 90H905" stroke="#c3c8cd"/><text x="47" y="95" text-anchor="end" font-size="15">10</text>
+<text x="65.0" y="325" font-size="15" text-anchor="middle">0</text>
+<text x="227.0" y="325" font-size="15" text-anchor="middle">2</text>
+<text x="389.0" y="325" font-size="15" text-anchor="middle">4</text>
+<text x="551.0" y="325" font-size="15" text-anchor="middle">6</text>
+<text x="713.0" y="325" font-size="15" text-anchor="middle">8</text>
+<text x="875.0" y="325" font-size="15" text-anchor="middle">10</text>
+<text x="480" y="352" text-anchor="middle" font-size="15">Minutes from first sample</text>
+<text x="317.0" y="186" font-size="16" text-anchor="middle" font-weight="bold">4 concurrent clients</text>
+<text x="317.0" y="208" font-size="15" text-anchor="middle">180 s of login traffic</text>
+<circle cx="65.0" cy="279" r="5" fill="#155d67"/>
+<circle cx="229.4" cy="237" r="5" fill="#155d67"/>
+<circle cx="250.1" cy="174" r="5" fill="#155d67"/>
+<circle cx="263.8" cy="90" r="5" fill="#155d67"/>
+<circle cx="895.4" cy="279" r="5" fill="#155d67"/>
+<path d="M65 279H65.0V279H229.4V237H250.1V174H263.8V90H895.4V279" stroke="#155d67" stroke-width="4" fill="none"/>
+</svg>
