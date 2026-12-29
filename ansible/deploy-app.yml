@@ -62,6 +62,19 @@
         - users-db
         - recs-db
 
+    - name: Wait for model download to complete
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig_path }}"
+        api_version: batch/v1
+        kind: Job
+        name: ollama-pull
+        namespace: default
+        wait: true
+        wait_timeout: 1200
+        wait_condition:
+          type: Complete
+          status: 'True'
+
     - name: Wait for application and monitoring rollouts
       kubernetes.core.k8s_info:
         kubeconfig: "{{ kubeconfig_path }}"
@@ -91,28 +104,18 @@
         - prometheus
         - grafana
 
-    - name: Wait for model download to complete
-      kubernetes.core.k8s_info:
-        kubeconfig: "{{ kubeconfig_path }}"
-        api_version: batch/v1
-        kind: Job
-        name: ollama-pull
-        namespace: default
-        wait: true
-        wait_timeout: 1200
-        wait_condition:
-          type: Complete
-          status: 'True'
-
     - name: Wait for CPU metrics to activate autoscaling
       kubernetes.core.k8s_info:
         kubeconfig: "{{ kubeconfig_path }}"
         api_version: autoscaling/v2
         kind: HorizontalPodAutoscaler
-        name: user-svc-auto-scaling
+        name: "{{ item }}"
         namespace: default
         wait: true
         wait_timeout: 300
         wait_condition:
           type: ScalingActive
           status: 'True'
+      loop:
+        - user-svc-auto-scaling
+        - recs-svc-auto-scaling

@@ -43,8 +43,8 @@ kind:
     k apply -f k8s/frontend -f k8s/prometheus -f k8s/grafana
     echo "waiting for the stack; the first start also downloads the model (several minutes)..."
     for s in users-db recs-db; do k rollout status statefulset/$s --timeout=10m; done
-    for d in users-svc recs-svc inference-svc ollama frontend prometheus grafana; do k rollout status deploy/$d --timeout=10m; done
     k wait --for=condition=complete job/ollama-pull --timeout=30m
+    for d in users-svc recs-svc inference-svc ollama frontend prometheus grafana; do k rollout status deploy/$d --timeout=10m; done
     trap 'kill 0' EXIT
     k port-forward svc/frontend 8080:80 &
     k port-forward svc/grafana 3000:3000 &
@@ -86,6 +86,7 @@ cluster: wait-ssh
     cd ansible && ansible-playbook cluster.yml
 
 deploy:
+    python3 scripts/init-secrets.py
     cd ansible && ansible-playbook deploy-app.yml
     @just urls
 
