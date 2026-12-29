@@ -7,8 +7,8 @@ and Ollama. Users register, describe their tastes in a profile and get
 LLM-generated recommendations; a background agent pre-generates them so they
 are waiting at login. The stack runs three ways: Docker Compose, a local `kind`
 cluster, and a self-hosted `kubeadm` cluster on GCP provisioned with Terraform
-and Ansible. It is monitored with Prometheus and Grafana, and the cloud cluster
-keeps its state across a full VM stop/start (the advanced feature).
+and Ansible. It is monitored with Prometheus and Grafana, and the original cloud cluster
+keeps its state across a full VM stop/start.
 
 Demo video: https://youtu.be/1DdAzPTUq7s
 
@@ -122,7 +122,7 @@ A push does not update running containers or Pods automatically.
 ## Kubernetes
 
 `k8s/users-db/` and `k8s/users-svc/` contain the database StatefulSet, PVC template,
-initialization SQL, ConfigMaps, development Secrets, Services and API Deployment.
+initialization SQL, ConfigMaps, locally generated Secrets, Services and API Deployment.
 They were server-validated and applied to the local `kind-psia-local` cluster. Both Pods
 became ready; database tables, Service HTTP health and unauthenticated rejection
 were checked. The other services (`recs-svc`, `inference-svc`, `recs-db`, `ollama`,

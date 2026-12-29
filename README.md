@@ -1,136 +1,87 @@
 # MovieHub
 
-**Personalized movie discovery, powered by local AI.**
-
 [![CI](https://github.com/gc292/moviehub/actions/workflows/ci.yml/badge.svg)](https://github.com/gc292/moviehub/actions/workflows/ci.yml)
 
-MovieHub turns a user's interests and biography into movie recommendations using
-Ollama and Llama 3.2. A background worker prepares recommendations ahead of time,
-while a SQL cache keeps repeat visits fast. The project pairs a React interface
-with independently deployed services, observable infrastructure and automated delivery.
+**Movie recommendations from a locally hosted language model, with a SQL cache and a background worker to reduce waiting time.**
 
-[Watch the recorded demo](https://youtu.be/1DdAzPTUq7s) ·
-[Run locally](#run-locally) · [Architecture](#architecture) ·
-[Deployment guide](docs/operations.md)
+[Recorded demo](https://youtu.be/1DdAzPTUq7s) · [Run locally](#run-locally) · [Architecture](#architecture) · [Performance](#observability-and-performance) · [Deployment guide](docs/operations.md)
 
-## What it demonstrates
+Describe what you like, get five suggestions and ask for a different selection whenever you want. MovieHub runs on a laptop with Docker Compose or on a self-managed Kubernetes cluster provisioned on Google Cloud.
 
-- **Full-stack product:** registration, JWT authentication, editable profiles,
-  personalized recommendations and a directory of user profiles.
-- **Local AI integration:** a dedicated inference API wraps Ollama; recommendation
-  generation and caching live in a separate service.
-- **Background processing:** a worker prioritizes uncached and stale profiles,
-  with bounded batches and a Kubernetes CronJob deployment.
-- **Infrastructure as code:** Docker Compose for development, kind for local
-  Kubernetes, and Terraform + Ansible for a self-hosted kubeadm cluster on GCP.
-- **Observability:** Prometheus metrics, Grafana dashboards and CPU-based autoscaling.
-- **Delivery:** GitHub Actions validates this repository; the original GitLab
-  pipeline includes image publishing, Semgrep, Trivy and Kubernetes deployment.
+![MovieHub desktop view with five science fiction recommendations generated for a fictional user](docs/images/recommendations.png)
+
+## Run locally
+
+Install Docker Engine with Compose v2 and Python 3. Allow several GB of disk space for the images and model. No external AI API key is required.
+
+```sh
+git clone https://github.com/gc292/moviehub.git
+cd moviehub
+just up
+```
+
+Without [just](https://github.com/casey/just), run these commands from the repository root instead.
+
+```sh
+python3 scripts/init-secrets.py
+docker compose up -d --build
+docker compose wait ollama-pull
+```
+
+Open [localhost:8080](http://127.0.0.1:8080), create an account, save your interests under **Profile** and open **Recommendations**. The first generation can take longer while Ollama loads Llama 3.2 3B into memory. Follow download progress in a second terminal with `docker compose logs -f ollama-pull`.
+
+The setup script preserves existing credentials. Keep the generated `.env` and Kubernetes Secret files private. Run `docker compose down` to stop the stack while retaining the databases and model in named volumes.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Browser --> Web[React / nginx]
-    Web --> Users[Users API]
-    Web --> Recs[Recommendations API]
-    Users --> UsersDB[(Users MariaDB)]
-    Recs --> Users
-    Recs --> Cache[(Recommendations MariaDB)]
-    Recs --> Inference[Inference API]
-    Agent[Background worker / CronJob] --> Users
+    UI[React and TypeScript] --> Proxy[nginx]
+    Proxy --> Users[Users API]
+    Proxy --> Recs[Recommendations API]
+    Users --> UsersDB[(Profiles)]
+    Recs -->|Read profile| Users
+    Recs --> Cache[(Recommendation cache)]
+    Agent[Background worker] --> Users
     Agent --> Cache
-    Agent --> Inference
-    Inference --> Ollama[Ollama / Llama 3.2]
-    Prometheus -. scrapes .-> Users
-    Prometheus -. scrapes .-> Recs
-    Prometheus -. scrapes .-> Inference
-    Grafana --> Prometheus
+    Agent --> Inference[Inference API]
+    Recs -->|Cache miss| Inference
+    Inference --> Ollama[Ollama]
 ```
 
-| Layer | Technologies |
-| --- | --- |
-| Interface | React, TypeScript, Vite, TanStack Query, React Hook Form, Zod |
-| Services | Node.js, Express, JWT, MariaDB |
-| Inference | Ollama, Llama 3.2 3B |
-| Infrastructure | Docker, Kubernetes, Terraform, Ansible, GCP |
-| Operations | Prometheus, Grafana, HPA, GitHub Actions, GitLab CI |
+Three Node.js services separate authentication and profiles, recommendation storage and model inference. The users and recommendations services each own a MariaDB database.
 
-## Run locally
+- **Cache hit.** The API returns stored titles and reasons without calling the model.
+- **Cache miss.** The API reads the user's profile, requests suggestions from the inference service and stores the result.
+- **Profile change.** The users service asks the recommendations service to clear that user's cache. The browser also drops its local copy.
+- **Background refresh.** A worker prioritizes profiles without recommendations, then profiles with stale results. It runs in a loop under Compose and as a Kubernetes CronJob.
 
-For a fresh installation, use Python 3, Docker Engine and Docker Compose. The setup script generates local credentials once. Existing databases require their original credentials.
+[Request sequence, cache consistency and deployment topology](docs/architecture.md)
 
-```bash
-git clone git@github.com:gc292/moviehub.git
-cd moviehub
-python3 scripts/init-secrets.py
-docker compose up -d --build
-docker compose logs -f ollama-pull
-```
+## Infrastructure
 
-Open **http://localhost:8080**. Register, add interests or a biography to your
-profile, then generate recommendations. Wait for the initial model download to
-finish; CPU inference can take time. No external AI API key is required.
-The stack downloads a model and runs several containers, so allow several GB of
-free disk and memory. The cloud deployment includes a dedicated inference worker.
+The [Terraform configuration](terraform/) creates a VPC, static addresses and four Compute Engine VMs by default. [Ansible](ansible/) bootstraps Kubernetes with kubeadm and deploys the [manifests](k8s/). Ollama prefers a dedicated inference worker. CPU-based autoscalers adjust API replicas independently.
 
-| Interface | Local address |
-| --- | --- |
-| Application | http://localhost:8080 |
-| Grafana | http://localhost:3000 (`admin` / `admin` on first login) |
-| Prometheus | http://localhost:9090 |
+Use `just kind` for local Kubernetes with the published application images. For GCP, read the [network and cost requirements](terraform/README.md) first. The original deployment retained data across VM restarts using disk-backed volumes. Losing a node's disk can still lose its data.
 
-```bash
-docker compose stop   # Pause, retaining data
-docker compose start  # Resume
-docker compose down   # Remove containers; retain named volumes
-```
+## Observability and performance
 
-Keep the generated .env and Kubernetes Secret files private. Configure
-network access and TLS before exposing an installation to the internet. This is
-an academic demonstration, with model-generated suggestions rather than a verified
-movie catalogue. The recorded demo is not a hosted service.
+[Prometheus](http://127.0.0.1:9090) collects request rates, latency and cache counters. Open [Grafana](http://127.0.0.1:3000) and select **g22 — Service Overview**. A new local installation uses `admin` for the initial username and password. Change the password on first login.
 
-## Development and checks
+In a local kind experiment, four concurrent login clients drove the users service from one ready replica to ten. It returned to one after the load stopped.
 
-Use Node.js 24 for the frontend and backend checks:
+![Ready replicas during and after three minutes of login traffic in a local Kubernetes cluster](docs/images/autoscaling.svg)
 
-```bash
-cd frontend
-npm ci
-npm run lint
-npm run build
-npm test -- --run
-cd ../services/recs-svc
-npm ci
-npm test
-```
+In a separate cache-only test, raising concurrency from 10 to 20 clients improved throughput by about 8%, while p95 latency rose from 2.23 to 15.85 ms. Model generation was outside the measurement window.
 
-The recommendation tests cover background selection and cache freshness; frontend
-tests cover API errors, authentication and recommendation states. GitHub Actions
-runs these checks and backend JavaScript syntax validation on pushes and pull requests.
-Cloud deployment remains an explicitly configured workflow in the original GitLab
-pipeline; this GitHub copy does not automatically deploy infrastructure.
+[Benchmark methodology, results and Grafana screenshot](docs/performance.md)
 
-## Explore the repository
+## Testing
 
-| Path | Contents |
-| --- | --- |
-| [frontend](frontend) | Web interface, tests and API contract |
-| [services](services) | Users, recommendations and inference services |
-| [k8s](k8s) | Workloads, storage, autoscaling and monitoring manifests |
-| [terraform](terraform) / [ansible](ansible) | GCP infrastructure and cluster provisioning |
-| [observability](observability) | Prometheus configuration and Grafana dashboards |
-| [docs/operations.md](docs/operations.md) | Detailed setup, CI/CD and persistence walkthrough |
+[GitHub Actions](.github/workflows/ci.yml) checks frontend lint, build and tests, backend syntax, worker selection, Terraform configuration and Kubernetes schemas. The [integration test](tests/integration.mjs) exercises registration, login, model readiness, cache reuse and invalidation through the application stack. A small Ollama substitute keeps the model download out of CI.
 
-## Project context and credits
+[Run the checks locally](docs/testing.md) · [Original GitLab delivery pipeline](.gitlab-ci.yml)
 
-Developed collaboratively for PSIA at Instituto Superior Técnico (group 22).
-This portfolio edition preserves contributor attribution. Infrastructure state and credentials were removed from the history.
-See [contributors](https://github.com/gc292/moviehub/graphs/contributors) for authorship;
-the repository presents a team project rather than claiming sole authorship.
+## Scope
 
-The original deployment demonstrated application and model persistence across GCP
-VM stop/start cycles using static addresses and disk-backed Kubernetes volumes.
-The operational guide records that setup and its limitations. Terraform state and
-credentials must stay outside source control.
+Developed as a group project for PSIA at Instituto Superior Técnico. The demo is a recording. Movie suggestions are generated and can contain inaccuracies. Profile saves and cache invalidation are separate operations, so a failed invalidation can leave stale results. The deployment is intended for a trusted environment.
