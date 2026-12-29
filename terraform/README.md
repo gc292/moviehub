@@ -9,8 +9,7 @@ traffic).
 
 ## State management
 
-Terraform state and backups are gitignored in this portfolio edition. Historical
-commits and branches preserve the original course snapshot, which tracked state.
+Terraform state and backups are ignored. Set GCP_PROJECT_ID before running the cloud recipes in the justfile.
 For a new deployment, use your own GCP project and initialize fresh state. Do not
 apply this copy against an existing cluster without recovering its authoritative
 state first. For shared infrastructure, configure a remote backend with locking

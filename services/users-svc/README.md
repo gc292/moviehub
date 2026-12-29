@@ -1,5 +1,7 @@
 # users-svc
 
+For a fresh installation run `python3 ../../scripts/init-secrets.py` from this directory. Use `docker compose --env-file ../../.env` in the examples below.
+
 Handles user registration, login, and profile management for the Movie
 Recommendation Hub. Owns its own dedicated MariaDB database (`usersdb`),
 per microservices best practice — no other service accesses it directly.
@@ -13,14 +15,14 @@ per microservices best practice — no other service accesses it directly.
 From this directory, run the published Docker Hub image (Linux/amd64):
 
 ```bash
-docker compose pull
-docker compose up -d --no-build
+docker compose --env-file ../../.env pull
+docker compose --env-file ../../.env up -d --no-build
 ```
 
 To build local source changes instead:
 
 ```
-docker compose up -d --build
+docker compose --env-file ../../.env up -d --build
 ```
 
 Local builds reuse the `gc292/users-svc:1.1` local tag without publishing it.
@@ -33,14 +35,14 @@ This starts:
 Wait for both containers to report healthy:
 
 ```
-docker compose ps
+docker compose --env-file ../../.env ps
 ```
 
 Tear down:
 
 ```
-docker compose down          # keeps DB data
-docker compose down -v       # also wipes DB data
+docker compose --env-file ../../.env down          # keeps DB data
+docker compose --env-file ../../.env down -v       # also wipes DB data
 ```
 
 ## API

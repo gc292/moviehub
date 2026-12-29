@@ -58,11 +58,12 @@ flowchart LR
 
 ## Run locally
 
-Install Docker Engine and Docker Compose, then build from this repository:
+For a fresh installation, use Python 3, Docker Engine and Docker Compose. The setup script generates local credentials once. Existing databases require their original credentials.
 
 ```bash
 git clone git@github.com:gc292/moviehub.git
 cd moviehub
+python3 scripts/init-secrets.py
 docker compose up -d --build
 docker compose logs -f ollama-pull
 ```
@@ -85,7 +86,7 @@ docker compose start  # Resume
 docker compose down   # Remove containers; retain named volumes
 ```
 
-Compose and Kubernetes examples contain development credentials. Configure secrets,
+Keep the generated .env and Kubernetes Secret files private. Configure
 network access and TLS before exposing an installation to the internet. This is
 an academic demonstration, with model-generated suggestions rather than a verified
 movie catalogue. The recorded demo is not a hosted service.
@@ -125,12 +126,11 @@ pipeline; this GitHub copy does not automatically deploy infrastructure.
 ## Project context and credits
 
 Developed collaboratively for PSIA at Instituto Superior Técnico (group 22).
-This portfolio edition preserves the original Git history and contributor attribution.
+This portfolio edition preserves contributor attribution. Infrastructure state and credentials were removed from the history.
 See [contributors](https://github.com/gc292/moviehub/graphs/contributors) for authorship;
 the repository presents a team project rather than claiming sole authorship.
 
 The original deployment demonstrated application and model persistence across GCP
 VM stop/start cycles using static addresses and disk-backed Kubernetes volumes.
 The operational guide records that setup and its limitations. Terraform state and
-credentials should stay outside source control; historical branches retain the
-original course snapshot.
+credentials must stay outside source control.

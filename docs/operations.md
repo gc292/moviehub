@@ -1,5 +1,7 @@
 # Deployment and operations
 
+For a fresh deployment, run `python3 scripts/init-secrets.py` from the repository root before using Compose, kind or Ansible. Keep the generated files private. Existing installations require the original credentials or a coordinated rotation. Set `GCP_PROJECT_ID` for cloud recipes.
+
 PSIA project: personalized movie recommendations with Node.js/Express, MariaDB
 and Ollama. Users register, describe their tastes in a profile and get
 LLM-generated recommendations; a background agent pre-generates them so they

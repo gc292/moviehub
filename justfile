@@ -1,6 +1,6 @@
 set shell := ["bash", "-uc"]
 
-project_id := "YOUR_GCP_PROJECT_ID"
+project_id := env_var_or_default("GCP_PROJECT_ID", "")
 zone := "us-central1-a"
 kubeconfig := justfile_directory() / "ansible/kubeconfig"
 
@@ -54,21 +54,19 @@ kind-down:
 # --- Cloud infrastructure (Terraform) ---
 
 tf-plan:
-    cd terraform && git pull --autostash
+    @test -n "{{project_id}}" || { echo "Set GCP_PROJECT_ID"; exit 1; }
     cd terraform && terraform init -input=false
     cd terraform && terraform plan -var="project_id={{project_id}}"
 
 tf-apply:
-    cd terraform && git pull --autostash
+    @test -n "{{project_id}}" || { echo "Set GCP_PROJECT_ID"; exit 1; }
     cd terraform && terraform init -input=false
     cd terraform && terraform apply -var="project_id={{project_id}}"
 
 tf-destroy:
-    cd terraform && git pull --autostash
+    @test -n "{{project_id}}" || { echo "Set GCP_PROJECT_ID"; exit 1; }
     cd terraform && terraform destroy -var="project_id={{project_id}}"
 
-# State is git-tracked (no remote backend): after apply/destroy, commit and push
-# terraform/terraform.tfstate{,.backup} yourself (see terraform/README.md).
 
 # --- Kubernetes cluster bootstrap (Ansible) ---
 
@@ -127,10 +125,12 @@ unexpose:
 
 # Stop every psia-k8s-* VM (state survives; this is not a destroy).
 vm-stop:
+    @test -n "{{project_id}}" || { echo "Set GCP_PROJECT_ID"; exit 1; }
     gcloud compute instances stop $(gcloud compute instances list --project={{project_id}} --filter="name~^psia-k8s-" --format="value(name)") --zone={{zone}} --project={{project_id}}
 
 # Start every psia-k8s-* VM again; no Ansible rerun needed.
 vm-start:
+    @test -n "{{project_id}}" || { echo "Set GCP_PROJECT_ID"; exit 1; }
     gcloud compute instances start $(gcloud compute instances list --project={{project_id}} --filter="name~^psia-k8s-" --format="value(name)") --zone={{zone}} --project={{project_id}}
 
 # --- Full pipeline: VMs -> cluster -> app, in one go ---

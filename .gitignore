@@ -32,3 +32,6 @@ terraform/.terraform.tfstate.lock.info
 .env.*
 !.env.example
 frontend/dist/
+/k8s/*/*-secret.yaml
+*.tfvars
+*.tfvars.json
