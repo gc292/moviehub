@@ -53,7 +53,7 @@ resource "google_compute_firewall" "allow_ssh" {
     ports    = ["22"]
   }
 
-  source_ranges = ["0.0.0.0/0"]
+  source_ranges = var.allowed_cidrs
   target_tags   = ["k8s-node"]
 }
 
@@ -66,7 +66,7 @@ resource "google_compute_firewall" "allow_k8s_api" {
     ports    = ["6443"]
   }
 
-  source_ranges = ["0.0.0.0/0"]
+  source_ranges = var.allowed_cidrs
   target_tags   = ["k8s-control-plane"]
 }
 
@@ -79,7 +79,7 @@ resource "google_compute_firewall" "allow_ingress_http" {
     ports    = ["80", "443", "30000-32767"]
   }
 
-  source_ranges = ["0.0.0.0/0"]
+  source_ranges = var.allowed_cidrs
   target_tags   = ["k8s-node"]
 }
 
@@ -156,8 +156,8 @@ resource "google_compute_instance" "worker" {
 
 # Dedicated, bigger node for Ollama -- the only CPU-hungry workload here.
 # Joins the cluster as an ordinary worker (same tags, same Ansible
-# [workers] group); k8s/ollama/ollama-deployment.yaml pins the Ollama pod
-# to it by hostname so the general workers stay right-sized for the
+# [workers] group); k8s/ollama/ollama-deployment.yaml prefers scheduling Ollama
+# on it by hostname so the general workers stay right-sized for the
 # lightweight services.
 resource "google_compute_instance" "inference" {
   name                      = "psia-k8s-inference"

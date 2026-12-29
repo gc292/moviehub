@@ -43,8 +43,7 @@ Look for `success`. Also fine to check readiness directly:
 ```
 curl -s http://localhost:8082/health/ready
 ```
-Returns `200` once Ollama is reachable (does not guarantee the model
-itself has finished pulling — use the log check above for that).
+A local build returns `200` when Ollama lists the configured model and `503` while it downloads. The original published image checks only connectivity.
 
 Tear down:
 
@@ -85,7 +84,7 @@ get a fresh batch instead of repeats (used by `recs-svc` on refresh).
 ### Health checks
 ```
 curl -s http://localhost:8082/health/live    # process up
-curl -s http://localhost:8082/health/ready   # ollama reachable
+curl -s http://localhost:8082/health/ready   # model installed (local build)
 ```
 
 ## Environment variables

@@ -113,11 +113,7 @@ urls:
       if [ -n "$port" ]; then echo "$s: http://$ip:$port"; else echo "$s: internal only"; fi; \
     done
 
-# SECURITY: NodePort is reachable from the whole internet (firewall allows
-# 30000-32767 from 0.0.0.0/0), and grafana uses default credentials.
-
-# (The frontend is already a NodePort from k8s/frontend/frontend-service.yaml and is left alone.)
-# Publish grafana/prometheus on NodePort (internet-open, see note).
+# Temporarily publish monitoring ports to the trusted networks configured in Terraform.
 expose:
     for s in grafana prometheus; do KUBECONFIG={{kubeconfig}} kubectl patch svc $s -p '{"spec":{"type":"NodePort"}}'; done
 
@@ -140,7 +136,7 @@ vm-start:
 
 # --- Full pipeline: VMs -> cluster -> app, in one go ---
 
-provision: tf-apply cluster deploy ci-config
+provision: tf-apply cluster deploy
 
 # --- Demo load for Grafana/Prometheus (needs port-forwards 8081/8083 up) ---
 

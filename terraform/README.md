@@ -29,6 +29,19 @@ and access controls; never commit state or credentials.
   on every VM for the `ubuntu` user, and Ansible uses the private half to
   connect afterward.
 
+## Network access
+
+Set the allowed source networks before planning. Replace this documentation address
+with your workstation’s egress address and include any trusted deployment runners.
+
+```sh
+export TF_VAR_allowed_cidrs='["192.0.2.10/32"]'
+```
+
+These ranges apply to SSH, the Kubernetes API, HTTP(S) and NodePorts, including
+the frontend on 31328. The default route is rejected. Keep monitoring internal
+unless you intend to share it with all allowed clients.
+
 ## Usage
 
 ```

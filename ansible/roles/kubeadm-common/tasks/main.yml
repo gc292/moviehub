@@ -43,19 +43,18 @@
       - apt-transport-https
       - ca-certificates
       - curl
-      - gnupg
+      - python3-debian
       - conntrack
     update_cache: true
 
-- name: Add Docker apt key (for containerd)
-  apt_key:
-    url: https://download.docker.com/linux/ubuntu/gpg
-    state: present
-
-- name: Add Docker apt repository
-  apt_repository:
-    repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
-    state: present
+- name: Configure the Docker repository for containerd
+  ansible.builtin.deb822_repository:
+    name: docker
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: [stable]
+    architectures: [amd64]
+    signed_by: https://download.docker.com/linux/ubuntu/gpg
 
 - name: Install containerd
   apt:
@@ -85,15 +84,13 @@
     state: restarted
     enabled: true
 
-- name: Add Kubernetes apt key
-  apt_key:
-    url: https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key
-    state: present
-
-- name: Add Kubernetes apt repository
-  apt_repository:
-    repo: "deb [arch=amd64] https://pkgs.k8s.io/core:/stable:/v1.31/deb/ /"
-    state: present
+- name: Configure the Kubernetes repository
+  ansible.builtin.deb822_repository:
+    name: kubernetes
+    uris: https://pkgs.k8s.io/core:/stable:/v1.31/deb/
+    suites: ["/"]
+    architectures: [amd64]
+    signed_by: https://pkgs.k8s.io/core:/stable:/v1.31/deb/Release.key
 
 - name: Install kubelet, kubeadm, kubectl
   apt:

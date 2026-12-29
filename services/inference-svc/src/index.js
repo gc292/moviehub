@@ -18,15 +18,17 @@ app.get('/health/live', (req, res) => res.sendStatus(200));
 
 app.get('/health/ready', async (req, res) => {
   try {
-    const r = await fetch(`${OLLAMA_URL}/api/tags`);
-    res.sendStatus(r.ok ? 200 : 503);
+    const response = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) return res.sendStatus(503);
+    const { models } = await response.json();
+    const available = models.some(({ name }) => name === MODEL);
+    res.sendStatus(available ? 200 : 503);
   } catch {
     res.sendStatus(503);
   }
 });
 
 function buildPrompt({ interests = [], bio = '', exclude = [], query = '' }) {
-  const profile = `Interests: ${interests.join(', ') || 'none specified'}.\nBio: ${bio || 'none'}.`;
   const avoid = exclude.length ? `Do not recommend these movies again: ${exclude.join(', ')}.` : '';
   const format = `Reply with ONLY a JSON array, no other text, no markdown fences, in this exact shape:
 [{"title": "Movie Title", "reason": "short reason tied to the request"}]`;

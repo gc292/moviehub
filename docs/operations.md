@@ -48,11 +48,11 @@ docker compose logs --tail 20 ollama-pull
 docker compose exec ollama ollama list
 ```
 
-Wait for the model download before requesting recommendations. Inference readiness
-only checks Ollama connectivity, not model availability. See the inference guide
-for estimated disk requirements. Compose contains development configuration and
-credentials; no `.env` file is required. `users-db` publishes port 3306 and Ollama
-publishes 11434; `recs-db` is only accessible inside the Compose network.
+Wait for the model download before requesting recommendations. The published
+inference image checks only Ollama connectivity. Builds from this repository
+also check that Ollama lists the configured model. Run the credential setup above
+before using either option. Host ports bind to loopback, including the users
+database on 3306 and Ollama on 11434. The recommendations database stays internal.
 
 ```bash
 curl -i http://localhost:8081/health/ready
@@ -291,7 +291,9 @@ Backend images `1.1` include `/metrics`; the old `1.0` images do not.
 
 ### Cloud cluster (Terraform + Ansible)
 
-Prerequisites: Terraform, Google Cloud CLI, Ansible, kubectl, just and Python's
+Set `TF_VAR_allowed_cidrs` to a JSON list of trusted IPv4 networks for your workstation and any deployment runner, as described in the [Terraform guide](../terraform/README.md).
+
+Prerequisites include Terraform, Google Cloud CLI, Ansible Core 2.15+, kubectl, just and Python's
 `kubernetes` package. On Ubuntu, `sudo apt install python3-kubernetes` supplies the
 Python dependency used by the deployment playbook. Install the Ansible collections
 with `ansible-galaxy collection install -r ansible/requirements.yml`.
@@ -318,7 +320,7 @@ KUBECONFIG=./kubeconfig kubectl port-forward service/grafana 3000:3000 &
 ```
 
 From the repository root, `just deploy` applies the manifests, waits for readiness
-and prints the public frontend URL automatically. `just provision` includes this
+and prints the frontend URL for clients on trusted networks. `just provision` includes this
 step. Run `just urls` to display it again without redeploying. The frontend Service
 uses NodePort **31328**, and the URL uses the first worker's static public IP from
 Terraform outputs: `http://<worker-ip>:31328`. No manual Service patch or local
@@ -382,8 +384,9 @@ Set these variables in **GitLab → Settings → CI/CD → Variables**:
 | `KUBE_CONTEXT` | Context name inside that kubeconfig. |
 | `KUBE_NAMESPACE` | Optional; defaults to `default`. |
 
-`just provision` now synchronizes `KUBECONFIG` and `KUBE_CONTEXT` automatically
-at the end of a successful installation. For a cluster already installed, run:
+Provisioning does not upload cluster credentials. Only administrators of the
+original GitLab deployment who intend to update its CI variables should run
+the following optional step.
 
 ```bash
 just ci-config
@@ -449,7 +452,7 @@ ran the tests, image builds/publication and security scans. Its deployment job
 succeeded on retry after the cluster credentials were configured; application
 login was then checked through the public frontend. The earlier local runner
 and kind rehearsal are separate from this cloud execution.
-After recreating the cluster, run `just ci-config` (included in `just provision`)
+After recreating the cluster, run `just ci-config` if using GitLab deployment
 to refresh the pipeline credentials before deploying again.
 
 ## Persistent state across infrastructure shutdown
@@ -479,7 +482,7 @@ cycle with no Ansible rerun.
 ### Stop the infrastructure
 
 ```bash
-gcloud compute instances stop psia-k8s-control-plane psia-k8s-worker-0 psia-k8s-worker-1 \
+gcloud compute instances stop psia-k8s-control-plane psia-k8s-worker-0 psia-k8s-worker-1 psia-k8s-inference \
   --zone=us-central1-a --project=YOUR_GCP_PROJECT_ID
 ```
 
@@ -491,7 +494,7 @@ Compute billing for the VMs stops; the reserved static IPs and all disks
 ### Start it back up
 
 ```bash
-gcloud compute instances start psia-k8s-control-plane psia-k8s-worker-0 psia-k8s-worker-1 \
+gcloud compute instances start psia-k8s-control-plane psia-k8s-worker-0 psia-k8s-worker-1 psia-k8s-inference \
   --zone=us-central1-a --project=YOUR_GCP_PROJECT_ID
 ```
 

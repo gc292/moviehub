@@ -37,3 +37,12 @@ variable "ssh_pub_key_path" {
   type    = string
   default = "~/.ssh/id_rsa.pub"
 }
+
+variable "allowed_cidrs" {
+  type        = list(string)
+  description = "Trusted IPv4 networks for SSH, the Kubernetes API and application access."
+  validation {
+    condition     = length(var.allowed_cidrs) > 0 && alltrue([for cidr in var.allowed_cidrs : can(cidrnetmask(cidr)) && !endswith(cidr, "/0")])
+    error_message = "Supply at least one trusted IPv4 CIDR. The default route is not allowed."
+  }
+}
