@@ -16,8 +16,8 @@
 <text x="713.0" y="325" font-size="15" text-anchor="middle">8</text>
 <text x="875.0" y="325" font-size="15" text-anchor="middle">10</text>
 <text x="480" y="352" text-anchor="middle" font-size="15">Minutes from first sample</text>
-<text x="317.0" y="186" font-size="16" text-anchor="middle" font-weight="bold">4 concurrent clients</text>
-<text x="317.0" y="208" font-size="15" text-anchor="middle">180 s of login traffic</text>
+<text x="350" y="200" font-size="16" text-anchor="middle" font-weight="bold">4 clients</text>
+<text x="350" y="222" font-size="15" text-anchor="middle">180 s of logins</text>
 <circle cx="65.0" cy="279" r="5" fill="#155d67"/>
 <circle cx="229.4" cy="237" r="5" fill="#155d67"/>
 <circle cx="250.1" cy="174" r="5" fill="#155d67"/>
