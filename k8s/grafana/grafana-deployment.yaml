@@ -23,7 +23,7 @@ spec:
         fsGroup: 472
       containers:
         - name: grafana
-          image: grafana/grafana:latest
+          image: grafana/grafana:13.4.1
           imagePullPolicy: IfNotPresent
 
           resources:

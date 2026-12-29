@@ -23,7 +23,7 @@ spec:
         fsGroup: 65534
       containers:
         - name: prometheus
-          image: prom/prometheus:latest
+          image: prom/prometheus:v3.17.0
           imagePullPolicy: IfNotPresent
 
           resources:

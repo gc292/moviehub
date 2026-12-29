@@ -32,7 +32,7 @@ function selectUsers(profiles, newestByUser, { now, staleHours, maxUsers }) {
   }
   uncached.sort((a, b) => a.profile.id - b.profile.id);
   stale.sort((a, b) => a.newest - b.newest);
-  // ponytail: the cap counts attempts, so >= maxUsers permanently failing users would starve the rest; track failures if that matters
+  // The cap counts attempts, including failed generations.
   return [...uncached, ...stale].slice(0, maxUsers).map(({ profile, reason }) => ({ profile, reason }));
 }
 

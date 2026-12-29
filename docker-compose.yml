@@ -1,6 +1,6 @@
 services:
   users-db:
-    image: mariadb:11
+    image: mariadb:11.8.10
     environment:
       MARIADB_ROOT_PASSWORD: ${USERS_ROOT_PASSWORD:?Run scripts/init-secrets.py first}
       MARIADB_DATABASE: usersdb
@@ -10,7 +10,7 @@ services:
       - users-db-data:/var/lib/mysql
       - ./services/users-svc/src/db/init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect"]
       interval: 5s
@@ -27,13 +27,13 @@ services:
       DB_NAME: usersdb
       JWT_SECRET: ${JWT_SECRET:?Run scripts/init-secrets.py first}
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     depends_on:
       users-db:
         condition: service_healthy
 
   recs-db:
-    image: mariadb:11
+    image: mariadb:11.8.10
     environment:
       MARIADB_ROOT_PASSWORD: ${RECS_ROOT_PASSWORD:?Run scripts/init-secrets.py first}
       MARIADB_DATABASE: recsdb
@@ -49,14 +49,14 @@ services:
       retries: 10
 
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.26
     volumes:
       - ollama-data:/root/.ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
 
   ollama-pull:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.26
     depends_on:
       - ollama
     environment:
@@ -71,7 +71,7 @@ services:
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: llama3.2:3b
     ports:
-      - "8082:8080"
+      - "127.0.0.1:8082:8080"
     depends_on:
       - ollama
 
@@ -87,7 +87,7 @@ services:
       USERS_SVC_URL: http://users-svc:8080
       INFERENCE_SVC_URL: http://inference-svc:8080
     ports:
-      - "8083:8080"
+      - "127.0.0.1:8083:8080"
     depends_on:
       recs-db:
         condition: service_healthy
@@ -119,19 +119,19 @@ services:
         condition: service_started
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     depends_on:
       - users-svc
       - recs-svc
       - inference-svc
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.4.1
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -139,7 +139,7 @@ services:
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
 
@@ -147,7 +147,7 @@ services:
     image: joaoconceicao/frontend:1.1
     build: ./frontend
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       users-svc:
         condition: service_started

@@ -10,7 +10,11 @@ default:
 # --- Local development (Docker Compose) ---
 
 up:
+    python3 scripts/init-secrets.py
     docker compose up -d --build
+    @echo "Waiting for Llama 3.2. Follow progress with docker compose logs -f ollama-pull"
+    docker compose wait ollama-pull
+    @echo "Model installed. Open http://localhost:8080"
 
 down:
     docker compose down
@@ -30,6 +34,7 @@ kind:
     if [ "$cpus" -lt 4 ] || [ "$mem" -lt 7000000000 ]; then
       echo "warning: Docker has $cpus CPUs / $((mem / 1024 / 1024 / 1024)) GB; Ollama requests 4 CPUs and 4 GB, so pods may stay Pending (raise Docker Desktop resources)" >&2
     fi
+    python3 scripts/init-secrets.py
     k() { kubectl --context kind-psia-local "$@"; }
     kind get clusters | grep -qx psia-local || kind create cluster --name psia-local
     k apply -f k8s/metrics-server
