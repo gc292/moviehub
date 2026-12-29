@@ -1,0 +1,7 @@
+# Start only the frontend and its dependencies. No model download or background worker.
+services:
+  ollama:
+    image: node:24-alpine
+    command: ["node", "/stub.mjs"]
+    volumes:
+      - ./tests/ollama.mjs:/stub.mjs:ro
