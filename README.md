@@ -1,6 +1,9 @@
 # MovieHub
 
 [![CI](https://github.com/gc292/moviehub/actions/workflows/ci.yml/badge.svg)](https://github.com/gc292/moviehub/actions/workflows/ci.yml)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-38763B)
+![Kubernetes HPA](https://img.shields.io/badge/Kubernetes-HPA-326CE5)
+![Terraform Google Cloud](https://img.shields.io/badge/Terraform-Google%20Cloud-6243AA)
 
 **Movie recommendations from a locally hosted language model, with a SQL cache and a background worker to reduce waiting time.**
 
