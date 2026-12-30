@@ -49,7 +49,7 @@ finishing (kubelet + Flannel need a moment to settle).
 ansible-playbook deploy-app.yml
 ```
 
-Applies every directory under `../k8s/` (the manifests Guilherme wrote) to
+Applies every directory under `../k8s/` to
 the cluster via `kubeconfig`.
 
 ## Notes
